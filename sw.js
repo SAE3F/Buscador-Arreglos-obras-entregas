@@ -3,7 +3,7 @@
  * Con internet siempre pide la versión nueva (red primero); si no hay señal o tarda, usa la copia guardada.
  * Los datos de las planillas NO pasan por acá: la página guarda su propia copia (localStorage).
  */
-var CACHE = 'ficha-escuelas-v1';
+var CACHE = 'ficha-escuelas-v2';
 var FUENTES = 'ficha-escuelas-fuentes-v1';
 var ARCHIVOS = [
   './', 'index.html', 'manifest.webmanifest',
