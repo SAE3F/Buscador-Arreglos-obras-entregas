@@ -458,7 +458,7 @@
     html += '<article class="card"><div class="card-header"><div><h2>📋 Detalle</h2><p class="card-subtitle" id="fSub"></p></div>' +
       '<div class="pestanas chicas" id="fTabs" role="tablist">' + TIPOS_FICHA.map(function (t) {
         return '<button role="tab" data-t="' + t + '" aria-selected="' + (S.ficha.tab === t) + '">' + T[t].icono + ' ' + T[t].nombre + ' <span class="cuenta">' + por[t].length + '</span></button>';
-      }).join('') + '</div></div><div class="card-body"><div class="filtros filtros-f-q">' +
+      }).join('') + '<button role="tab" data-t="TODO" aria-selected="' + (S.ficha.tab === 'TODO') + '">📋 Mostrar todo <span class="cuenta">' + regs.length + '</span></button></div></div><div class="card-body"><div class="filtros filtros-f-q">' +
       '<div class="campo ancho"><label for="fQ">Buscar en el detalle</label><input type="search" id="fQ" placeholder="ej. ventilador, termotanque" value="' + esc(S.ficha.q) + '"></div></div>' +
       '<button type="button" class="btn btn-secondary btn-sm btn-filtros" data-plegar="fPleg" aria-expanded="false" aria-controls="fPleg">⚙️ Filtros <span class="cuenta" id="fPlegCuenta"></span><span class="flecha-pleg">▾</span></button>' +
       '<div class="plegable" id="fPleg"><div class="filtros" style="margin-bottom:.8rem">' +
@@ -935,7 +935,7 @@
     return Array.from(m.entries()).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 2).map(function (e) { return e[0] + ' ' + e[1]; }).join(' · ');
   }
   function pintarTablaFicha(regs) {
-    var F = S.ficha, t = F.tab, base = regs.filter(function (r) { return r.t === t; });
+    var F = S.ficha, t = F.tab, esTodo = t === 'TODO', base = esTodo ? regs : regs.filter(function (r) { return r.t === t; });
     U.opciones($('#fAnio'), valores(base, function (r) { return r.anio; }).sort().reverse(), 'Todos', F.anio);
     U.opciones($('#fMes'), MESES.map(function (m, k) { return [String(k + 1).padStart(2, '0'), m]; }), 'Todos', F.mes);
     U.opciones($('#fCat'), valores(base, function (r) { return r.cat; }).sort(U.ordenTexto), 'Todas', F.cat);
@@ -952,19 +952,27 @@
       if (!r.fecha && (F.mes || rg)) sinF++;
       return true;
     });
-    var lista = t === 'E' ? agruparArreglos(agruparUtensilios(rs)) : t !== 'O' ? agruparArreglos(rs) : rs.slice();
+    var lista = esTodo || t === 'E' ? agruparArreglos(agruparUtensilios(rs)) : t !== 'O' ? agruparArreglos(rs) : rs.slice();
     lista.sort(function (a, b) { return a.orden < b.orden ? 1 : a.orden > b.orden ? -1 : 0; });
     if (F.orden === 'viejo') lista.reverse();
     else if (F.orden === 'cant') lista.sort(function (a, b) { return b.cant - a.cant || (a.orden < b.orden ? 1 : -1); });
     var u = rs.reduce(function (s, r) { return s + r.cant; }, 0);
     var hayUt = lista.some(function (x) { return x.porAnio; });
-    $('#fSub').textContent = n(rs.length) + ' ' + T[t].nombre.toLowerCase() + (t !== 'O' ? ' · ' + n(u) + ' unidades' : '') + (rs.length !== base.length ? ' (filtrado de ' + n(base.length) + ')' : '') +
+    var resSub;
+    if (esTodo) {
+      var porT = { O: 0, A: 0, E: 0 }; rs.forEach(function (r) { porT[r.t]++; });
+      var desc = TIPOS_FICHA.filter(function (x) { return porT[x]; }).map(function (x) { return n(porT[x]) + ' ' + T[x].nombre.toLowerCase(); }).join(' · ');
+      resSub = n(rs.length) + ' registros' + (desc ? ' (' + desc + ')' : '');
+    } else {
+      resSub = n(rs.length) + ' ' + T[t].nombre.toLowerCase() + (t !== 'O' ? ' · ' + n(u) + ' unidades' : '');
+    }
+    $('#fSub').textContent = resSub + (rs.length !== base.length ? ' (filtrado de ' + n(base.length) + ')' : '') +
       (sinF ? ' · ' + n(sinF) + ' sin fecha exacta incluidos por año' : '') +
       (lista.length < rs.length ? ' · agrupados' + (hayUt ? '' : ' por día') + ' en ' + n(lista.length) + ' filas (tocá una para ver el detalle)' : '');
     $$('.kpi[data-kpi]').forEach(function (k) { k.onclick = function () { S.ficha.tab = k.dataset.kpi; S.ficha.cat = ''; S.ficha.prov = ''; pintarFicha(); $('#fTabla').scrollIntoView({ behavior: 'smooth', block: 'center' }); }; });
     cuentaPleg('fPleg', ['periodo', 'anio', 'mes', 'cat', 'prov'].filter(function (k) { return F[k]; }).length + (F.orden && F.orden !== 'nuevo' ? 1 : 0) + (F.sinFecha ? 0 : 1));
     var verF = esCel() ? tandaCel(F, [S.inst, t, F.q, F.periodo, F.desde, F.hasta, F.anio, F.mes, F.cat, F.prov, F.orden, F.sinFecha].join('|')) : lista.length;
-    $('#fTabla').innerHTML = lista.length ? tablaRegs(lista.slice(0, verF), false) + botonVerMas(Math.min(verF, lista.length), lista.length) : '<div class="vacio"><span class="grande">' + T[t].icono + '</span>No hay ' + T[t].nombre.toLowerCase() + ' con estos filtros</div>';
+    $('#fTabla').innerHTML = lista.length ? tablaRegs(lista.slice(0, verF), false, null, esTodo) + botonVerMas(Math.min(verF, lista.length), lista.length) : '<div class="vacio"><span class="grande">' + (esTodo ? '📋' : T[t].icono) + '</span>No hay ' + (esTodo ? 'registros' : T[t].nombre.toLowerCase()) + ' con estos filtros</div>';
     var vm = $('#fTabla [data-ver-mas]'); if (vm) vm.onclick = function () { F._ver += POR_TANDA_CEL; pintarTablaFicha(regs); };
   }
 
@@ -1095,11 +1103,11 @@
   }
 
   /** Tabla de registros (ficha y vista Registros). Acepta registros sueltos y grupos de arreglos. */
-  function tablaRegs(rs, conInst, orden) {
-    var m = hayMontos();
+  function tablaRegs(rs, conInst, orden, conTipo) {
+    var m = hayMontos(), verTipo = !!(conInst || conTipo);
     // [clave, título, numérica, ancho en px (0 = el resto)] — anchos fijos: no cambian al filtrar
     var cols = [];
-    if (conInst) cols.push(['t', 'Tipo', 0, 96]);
+    if (verTipo) cols.push(['t', 'Tipo', 0, 96]);
     cols.push(['orden', 'Fecha', 0, 118]);
     if (conInst) cols.push(['inst', 'Institución', 0, 150]);
     cols.push(['cat', 'Categoría', 0, 158], ['det', 'Detalle', 0, 0], ['cant', 'Cant.', 1, 64], ['prov', 'Proveedor', 0, 170]);
@@ -1109,7 +1117,7 @@
     function celda(clase, texto, html) { return '<td class="' + clase + '" title="' + esc(texto) + '">' + (html == null ? esc(texto) : html) + '</td>'; }
     function fila(r, clase, extra) {
       var detTitulo = r.det + (r.serv && r.t !== 'O' ? ' — ' + r.serv : '');
-      return '<tr class="' + (clase || '') + '"' + (extra || '') + '>' + (conInst ? celda('c-t', T[r.t].uno, etiquetaTipo(r.t)) : '') + celda('fecha c-fecha', String(fechaReg(r))) +
+      return '<tr class="' + (clase || '') + '"' + (extra || '') + '>' + (verTipo ? celda('c-t', T[r.t].uno, etiquetaTipo(r.t)) : '') + celda('fecha c-fecha', String(fechaReg(r))) +
         (conInst ? celda('inst c-inst', r.inst, linkInst(r.inst)) : '') +
         celda('c-cat', r.cat, U.icono(r.cat) + '&nbsp;' + esc(r.cat)) + celda('c-det', detTitulo, (clase && clase.indexOf('fila-hijo') === 0 ? '<span class="sangria">↳</span> ' : '') + esc(r.det)) +
         celda('num c-cant', n(r.cant)) + celda('chico c-prov', r.prov) +
@@ -1126,7 +1134,7 @@
       var instHtml = g.subs ? (g.nEsc > 1 ? '<span class="muted">' + n(g.nEsc) + ' escuelas</span>' : linkInst(g.inst)) : linkInst(g.inst);
       var resTxt = g.resumen || resumenDe(g.items);
       var fila0 = '<tr class="' + (g.sub ? 'fila-sub' : 'fila-grupo') + (g.un ? ' un' : '') + (ab ? ' abierto' : '') + '" data-grupo="' + k + '"' + attrs(anc) + ' tabindex="0" aria-expanded="' + ab + '" title="Tocá para ' + (ab ? 'cerrar' : 'abrir') + '">' +
-        (conInst ? celda('c-t', T[g.t].uno, etiquetaTipo(g.t)) : '') + celda('fecha c-fecha', fechaGrupo(g)) +
+        (verTipo ? celda('c-t', T[g.t].uno, etiquetaTipo(g.t)) : '') + celda('fecha c-fecha', fechaGrupo(g)) +
         (conInst ? celda('inst c-inst', g.inst || (g.nEsc + ' escuelas'), instHtml) : '') +
         celda('c-cat', g.cat, U.icono(g.cat) + '&nbsp;' + esc(g.cat)) +
         celda('c-det', titulo + ': ' + resTxt, (g.sub ? '<span class="sangria">↳</span> ' : '') + '<span class="flecha-grupo">▸</span> <b>' + esc(titulo) + '</b> <span class="muted">· ' + esc(resTxt) + '</span>') +
