@@ -65,6 +65,7 @@
     regs.sort(function (a, b) { return a.orden < b.orden ? 1 : a.orden > b.orden ? -1 : 0; });
     Datos.regs = regs; Datos.inst = inst; Datos.avisos = j.avisos || []; Datos.hojas = j.hojas || {};
     Datos.recPrueba = j.reclamosPrueba || null; Datos.recCache = new Map();
+    Datos.pedPrueba = j.pedidosPrueba || null; Datos.pedCache = new Map();
     Datos.meta = { version: j.version, generado: j.generado, montos: !!j.montos, resumen: j.resumen, auto: !!j.auto };
     Datos.listo = true;
     Datos.oyentes.forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
@@ -203,12 +204,40 @@
       return r;
     });
   };
-  /** Pide los reclamos una vez apenas carga la página: el script arma su copia y después cada ficha abre al instante */
+  /** Pedidos Desarrollo Educativo de una institución (?accion=pedidos&inst=...). Devuelve una promesa. */
+  Datos.pedidos = function (id) {
+    if (Datos.pedCache && Datos.pedCache.has(id)) return Promise.resolve(Datos.pedCache.get(id));
+    var vacio = { total: 0, pendientes: 0, items: [] };
+    function guardar(p) {
+      p = p || vacio;
+      var items = (p.items || []).map(function (x) {
+        return { fecha: x[0], cat: x[1], estado: x[2], titulo: x[3], det: x[4], fechaServ: x[5], extra: x[6], ref: x[7] ? [x[7], x[8], 1] : null };
+      });
+      p = { total: p.total != null ? p.total : items.length, pendientes: p.pendientes || 0, items: items };
+      Datos.pedCache.set(id, p); return p;
+    }
+    if (Datos.pedPrueba) return Promise.resolve(guardar(Datos.pedPrueba[id]));
+    if (!C.SCRIPT_URL) return Promise.reject(new Error('Falta la URL del script'));
+    var url = C.SCRIPT_URL + (C.SCRIPT_URL.indexOf('?') < 0 ? '?' : '&') + 'accion=pedidos&inst=' + encodeURIComponent(id) + '&t=' + Date.now();
+    var clave = 'sae-ped-' + id;
+    return fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (j) {
+      if (!j || !j.ok) throw new Error((j && j.error) || 'El script no devolvió pedidos');
+      try { localStorage.setItem(clave, JSON.stringify({ t: Date.now(), p: j.pedidos })); } catch (e) {}
+      return guardar(j.pedidos);
+    }).catch(function (err) {
+      var c = null; try { c = JSON.parse(localStorage.getItem(clave) || 'null'); } catch (e) {}
+      if (!c) throw err;
+      var p = guardar(c.p); p.copia = c.t; Datos.pedCache.delete(id);
+      return p;
+    });
+  };
+  /** Pide los reclamos y pedidos una vez apenas carga la página: el script arma su copia y después cada ficha abre al instante */
   var precalentado = false;
   Datos.precalentarReclamos = function () {
     if (precalentado || Datos.recPrueba || !C.SCRIPT_URL) return; precalentado = true;
     setTimeout(function () {
       fetch(C.SCRIPT_URL + (C.SCRIPT_URL.indexOf('?') < 0 ? '?' : '&') + 'accion=reclamos&inst=_&t=' + Date.now(), { cache: 'no-store' }).catch(function () {});
+      fetch(C.SCRIPT_URL + (C.SCRIPT_URL.indexOf('?') < 0 ? '?' : '&') + 'accion=pedidos&inst=_&t=' + Date.now(), { cache: 'no-store' }).catch(function () {});
     }, 1500);
   };
     Datos.alCambiar = function (f) { Datos.oyentes.push(f); };

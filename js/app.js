@@ -476,6 +476,10 @@
       '> Incluir registros sin fecha exacta (solo año)</label><button type="button" class="btn btn-secondary btn-sm" id="fLimpiar">✖ Limpiar filtros</button></div></div>' +
       '<div class="tabla-caja alto-max" id="fTabla"></div></div></article>';
 
+    html += '<article class="card" id="fPedidos"><div class="card-header"><div><h2>🏛️ Desarrollo Educativo</h2><p class="card-subtitle" id="fPedSub">Cargando…</p></div>' +
+      '<div class="fila"><select id="fPedCat" aria-label="Filtrar pedidos por categoría" style="display:none"></select></div></div>' +
+      '<div class="card-body"><div id="fPedLista"><div class="esqueleto" style="height:60px"></div></div></div></article>';
+
     html += '<article class="card" id="fReclamos"><div class="card-header"><div><h2>📣 Últimos reclamos</h2><p class="card-subtitle" id="fRecSub">Cargando…</p></div>' +
       '<div class="fila"><span class="chico muted">Mostrar últimos</span><div class="pestanas chicas" id="fRecN" role="tablist">' + [5, 10, 20].map(function (k) {
         return '<button role="tab" data-n="' + k + '" aria-selected="' + (recN() === k) + '">' + k + '</button>'; }).join('') + '</div></div></div>' +
@@ -506,6 +510,7 @@
     barraFicha(i, regs);
     $('#fRecN').onclick = function (ev) { var b = ev.target.closest('[data-n]'); if (!b) return; try { localStorage.setItem('sae-reclamos-n', b.dataset.n); } catch (e) {}
       $$('#fRecN button').forEach(function (x) { x.setAttribute('aria-selected', String(x === b)); }); pintarReclamos(i); };
+    pintarPedidos(i);
     pintarReclamos(i);
     $$('#fTabs button').forEach(function (b) { b.onclick = function () { S.ficha.tab = b.dataset.t; S.ficha.cat = ''; $$('#fTabs button').forEach(function (x) { x.setAttribute('aria-selected', String(x === b)); }); pintarTablaFicha(regs); }; });
     $('#fQ').oninput = U.debounce(function () { S.ficha.q = $('#fQ').value; pintarTablaFicha(regs); }, 150);
@@ -603,10 +608,57 @@
     });
   }
 
+  // ───────────────────────── Pedidos Desarrollo Educativo 2026 (solo lectura)
+  var ICONOS_PED = { 'Micros': '🚌', 'Eventos': '🎤', 'CEDEM': '🏟️', 'EMAC / Paramount': '🎭', 'Ambiente': '🌳', 'Placas aniversario': '🏅', 'Otros': '📌' };
+  function claseEstadoPedido(e) {
+    e = U.norm(e);
+    if (/no aprob|no otorg|vencid|cancel/.test(e)) return 'otro';
+    if (/resuel|aprob|entreg|realiz|asignad/.test(e)) return 'ok';
+    if (/pend/.test(e)) return 'pend';
+    return 'gestion';
+  }
+  function resumenPedidos(P) {
+    if (!P.total) return 'Esta institución no tiene pedidos cargados en Desarrollo Educativo';
+    return n(P.total) + ' pedido' + (P.total === 1 ? '' : 's') + (P.pendientes ? ' · ' + n(P.pendientes) + ' pendiente' + (P.pendientes === 1 ? '' : 's') + '/vencido' + (P.pendientes === 1 ? '' : 's') : '');
+  }
+  function htmlPedido(p, instId) {
+    var ic = ICONOS_PED[p.cat] || '🏛️';
+    var fTxt = p.fechaServ ? (U.fecha(p.fechaServ) + (p.fecha && p.fecha !== p.fechaServ ? ' (sol. ' + U.fecha(p.fecha) + ')' : '')) : (p.fecha ? U.fecha(p.fecha) : 's/f');
+    var clave = 'ped|' + (instId || '') + '|' + (p.ref ? p.ref[0] + p.ref[1] : p.fecha + p.titulo);
+    return '<div class="reclamo est-' + claseEstadoPedido(p.estado) + (REC_ABIERTOS.has(clave) ? ' abierto' : '') + '" data-rec="' + esc(clave) + '"><div class="rec-cab"><span class="estado-pill">' + esc(p.estado) + '</span>' +
+      '<b class="num">' + esc(fTxt) + '</b><span>' + ic + ' ' + esc(p.cat) + (p.titulo ? ' › ' + esc(p.titulo) : '') + '</span>' +
+      '<span class="espacio"></span>' + botonIr(p.ref) + '</div>' +
+      (p.det ? '<div class="rec-det">' + esc(p.det) + '</div>' : '') +
+      (p.extra ? '<div class="rec-res chico muted">' + esc(p.extra) + '</div>' : '') + '</div>';
+  }
+  function pintarPedidos(i) {
+    var lista = $('#fPedLista'), sub = $('#fPedSub'), sel = $('#fPedCat'); if (!lista) return;
+    Datos.pedidos(i.id).then(function (P) {
+      if (S.inst !== i.id || !$('#fPedLista')) return;
+      sub.textContent = resumenPedidos(P) + (P.copia ? ' · 📴 copia guardada ' + Datos.cuando(new Date(P.copia).toISOString()) : '');
+      var cats = valores(P.items, function (p) { return p.cat; }).sort(U.ordenTexto);
+      if (sel && cats.length > 1) {
+        U.opciones(sel, cats.map(function (c) { return [c, (ICONOS_PED[c] || '🏛️') + ' ' + c]; }), 'Todas las categorías', '');
+        sel.style.display = '';
+        sel.onchange = function () { render(sel.value); };
+      } else if (sel) sel.style.display = 'none';
+      function render(cat) {
+        var items = cat ? P.items.filter(function (p) { return p.cat === cat; }) : P.items;
+        lista.innerHTML = items.length ? '<div class="lista-reclamos">' + items.map(function (p) { return htmlPedido(p, i.id); }).join('') + '</div>'
+          : '<div class="vacio"><span class="grande">🏛️</span>Sin pedidos de Desarrollo Educativo para esta institución</div>';
+      }
+      render('');
+    }).catch(function (err) {
+      if (S.inst !== i.id) return;
+      sub.textContent = 'No se pudieron cargar';
+      lista.innerHTML = '<div class="aviso naranja">No se pudieron leer los pedidos de Desarrollo Educativo (' + esc(err.message) + '). Falta publicar el Apps Script 1.4.0 o dar permiso de lectura sobre la planilla.</div>';
+    });
+  }
+
   // ───────────────────────── Ficha para visita (imprimir / PDF / Excel)
   var CLAVE_VISITA = 'sae-ficha-visita';
   var SECCIONES = [['datos', '🏫 Datos de la escuela'], ['resumen', '📊 Resumen'],
-    ['O', '🏗️ Obras'], ['A', '🛠️ Arreglos'], ['E', '📦 Entregas'], ['reclamos', '📣 Últimos reclamos']];   // obras y arreglos primero, luego entregas, y reclamos al final
+    ['O', '🏗️ Obras'], ['A', '🛠️ Arreglos'], ['E', '📦 Entregas'], ['pedidos', '🏛️ Desarrollo Educativo'], ['reclamos', '📣 Últimos reclamos']];   // obras y arreglos primero, luego entregas, desarrollo educativo y reclamos al final
   var COLS_V = [['fecha', 'Fecha'], ['cat', 'Categoría / rubro'], ['det', 'Detalle'], ['cant', 'Cantidad'], ['prov', 'Proveedor'], ['fuente', 'Planilla']];
   var COLS_R = [['estado', 'Estado'], ['fecha', 'Fecha'], ['tema', 'Tipo y categoría'], ['det', 'Detalle'], ['res', 'Resolución'], ['resp', 'Responsable'], ['acc', 'Acciones']];
   function opcionesVisita() {
@@ -712,8 +764,8 @@
     function cerrar() { m.classList.add('oculto'); m.innerHTML = ''; document.body.classList.remove('con-modal'); }
     m.onclick = function (e) { if (e.target === m || e.target.closest('[data-cerrar]')) cerrar(); };
     m.onkeydown = function (e) { if (e.key === 'Escape') cerrar(); };
-    // Los reclamos se piden apenas se abre la ventana (si no estaban ya), así imprimir es inmediato
-    var listo = conReclamos(i, { sec: { reclamos: true } });
+    // Los reclamos y pedidos se piden apenas se abre la ventana (si no estaban ya), así imprimir es inmediato
+    var listo = Promise.all([conReclamos(i, { sec: { reclamos: true } }), conPedidos(i, { sec: { pedidos: true } })]);
     $$('input[name=v_periodo]', m).forEach(function (x) { x.onchange = function () { $('#vFechas', m).hidden = x.value !== 'pers' || !x.checked; if (x.value === 'pers' && x.checked) $('#vDesde', m).focus(); }; });
     function accion(fn) {
       return function () {
@@ -734,8 +786,12 @@
     if (!o.sec.reclamos) return Promise.resolve(null);
     return Datos.reclamos(i.id).catch(function () { return { error: true, total: 0, abiertos: 0, items: [] }; });
   }
+  function conPedidos(i, o) {
+    if (!o.sec.pedidos) return Promise.resolve(null);
+    return Datos.pedidos(i.id).catch(function () { return { error: true, total: 0, pendientes: 0, items: [] }; });
+  }
   /** Modelo de la ficha para visita (lo usan la impresión y el PDF) */
-  function armarVisita(i, regs, o, R) {
+  function armarVisita(i, regs, o, R, P) {
     var sel = regsVisita(regs, o), cols = COLS_V.filter(function (c) { return o.cols[c[0]]; });
     var M = {
       titulo: i.id, sub: i.completo || '',
@@ -751,6 +807,7 @@
       var ult = sel.slice().sort(function (a, b) { return a.orden < b.orden ? 1 : -1; })[0];
       var k = TIPOS_FICHA.map(function (t) { return [n(por[t].length), T[t].nombre + (t === 'E' ? ' · ' + n(por.E.reduce(function (s, r) { return s + r.cant; }, 0)) + ' u.' : ''), t]; });
       k.push([ult ? String(fechaReg(ult)) : '—', 'Último movimiento' + (ult ? ' · ' + T[ult.t].uno + ' · ' + ult.cat : '')]);
+      if (P && !P.error) k.push([n(P.total), 'Pedidos Des. Educativo']);
       if (R && !R.error) k.push([n(R.abiertos), 'Reclamos sin resolver']);
       M.secciones.push({ tipo: 'resumen', titulo: 'Resumen', icono: '📊', items: k });
     }
@@ -775,6 +832,21 @@
         mas: [l.length > vis.length ? 'Mostrando ' + n(vis.length) + ' de ' + n(l.length) + (resumir && res.length ? ' de ' + anioAct : '') + ' (los más recientes' + (t !== 'O' && o.agrupar && vis.some(function (x) { return x.grupo; }) ? '; cada día agrupado cuenta como 1' : '') + ').' : '',
           res.length ? 'Lo anterior a ' + anioAct + ' va resumido: un renglón por categoría con los años, lo ' + (t === 'E' ? 'entregado y la cantidad' : 'hecho y las veces') + '.' : ''].filter(Boolean).join(' ') });
     });
+    if (o.sec.pedidos) {
+      var SP = { tipo: 'tabla', titulo: 'Desarrollo Educativo', icono: '🏛️',
+        cols: [{ k: 'estado', t: 'Estado' }, { k: 'fecha', t: 'Fecha' }, { k: 'cat', t: 'Categoría' }, { k: 'det', t: 'Detalle' }], filas: [] };
+      if (!P || P.error) SP.nota = 'No se pudieron leer los pedidos de Desarrollo Educativo.';
+      else if (!P.items.length) SP.nota = 'Sin pedidos cargados.';
+      else {
+        SP.nota = resumenPedidos(P);
+        SP.filas = P.items.slice(0, 20).map(function (p) {
+          var fTxt = p.fechaServ ? U.fecha(p.fechaServ) : (p.fecha ? U.fecha(p.fecha) : 's/f');
+          var dTxt = [p.titulo, p.det, p.extra].filter(Boolean).join(' · ');
+          var f = [p.estado, fTxt, p.cat, dTxt]; f.estado = claseEstadoPedido(p.estado); return f;
+        });
+      }
+      M.secciones.push(SP);
+    }
     if (o.sec.reclamos) {
       var rc = COLS_R.filter(function (c) { return o.recCols[c[0]]; }), S1 = { tipo: 'tabla', titulo: 'Últimos reclamos', icono: '📣', cols: rc.map(function (c) { return { k: c[0], t: c[1] }; }), filas: [] };
       if (!R || R.error) S1.nota = 'No se pudieron leer los reclamos.';
@@ -793,8 +865,8 @@
   }
   /** Imprimir: hoja en blanco y negro con el diálogo de la impresora */
   function imprimirVisita(i, regs, o) {
-    conReclamos(i, o).then(function (R) {
-      var M = armarVisita(i, regs, o, R);
+    Promise.all([conReclamos(i, o), conPedidos(i, o)]).then(function (x) {
+      var M = armarVisita(i, regs, o, x[0], x[1]);
       var h = '<header class="impr-cab"><img src="assets/logo_3f_96.png" alt=""><div><div class="impr-org">Municipalidad de Tres de Febrero · Ficha Escuelas</div>' +
         '<h1>' + esc(M.titulo) + '</h1><div class="impr-sub">' + esc(M.sub) + '</div></div><div class="impr-fecha">Impreso el ' + esc(M.fecha) + '<br>' + esc(M.periodo) + '</div></header>';
       M.secciones.forEach(function (S2) {
@@ -822,8 +894,8 @@
   /** PDF a color, generado en el navegador y descargado directo (sin pasar por la impresora) */
   function pdfVisita(i, regs, o) {
     U.toast('⏳ Armando el PDF…');
-    Promise.all([conReclamos(i, o), PDFsimple.logoJPEG('assets/logo_3f_96.png')]).then(function (x) {
-      var M = armarVisita(i, regs, o, x[0]), logo = x[1];
+    Promise.all([conReclamos(i, o), conPedidos(i, o), PDFsimple.logoJPEG('assets/logo_3f_96.png')]).then(function (x) {
+      var M = armarVisita(i, regs, o, x[0], x[1]), logo = x[2];
       var AZUL = '#163c68', NAR = '#f69321', GRIS = '#555555', COLT = { E: '#2a78d6', O: '#eb6834', A: '#1baf7a' };
       var COLEST = { ok: '#e7f6ee', pend: '#fff1e2', gestion: '#e6effb', otro: '#f1f3f6' };
       var d = PDFsimple.nuevo({ pie: 'Ficha Escuelas · ' + M.titulo });
@@ -888,7 +960,8 @@
     }).catch(function (e) { console.error(e); U.toast('⚠️ No se pudo armar el PDF: ' + e.message); });
   }
   function excelEscuela(i, regs, o, desdeVisita) {
-    conReclamos(i, o).then(function (R) {
+    Promise.all([conReclamos(i, o), conPedidos(i, o)]).then(function (x) {
+      var R = x[0], P = x[1];
       var sel = desdeVisita ? regsVisita(regs, o) : regs, hojas = [], sub = (i.completo || '') + ' · descargado el ' + hoy();
       if (o.sec.datos || !desdeVisita) hojas.push({ nombre: 'Datos', titulo: i.id + ' · datos de la escuela', subtitulo: sub, columnas: [{ t: 'Dato', ancho: 24 }, { t: 'Valor', ancho: 60 }],
         filas: [['Institución', i.id], ['Nombre completo', i.completo], ['Dirección', i.direccion], ['Localidad', i.localidad], ['Directora / director', i.directora], ['Cargo', i.cargo],
@@ -899,6 +972,9 @@
         if (desdeVisita) l = l.slice(0, limVisita(o, t));
         hojas.push({ nombre: T[t].nombre, titulo: i.id + ' · ' + T[t].nombre, subtitulo: sub + (l.length < tot ? ' · mostrando ' + n(l.length) + ' de ' + n(tot) + ' (los más recientes)' : ''), columnas: colsExcel(), filas: filasExcel(l) });
       });
+      if (P && !P.error && (o.sec.pedidos || !desdeVisita)) hojas.push({ nombre: 'Desarrollo Educativo', titulo: i.id + ' · Desarrollo Educativo', subtitulo: resumenPedidos(P) + ' · ' + sub,
+        columnas: [{ t: 'Fecha sol.', ancho: 11 }, { t: 'Fecha serv.', ancho: 11 }, { t: 'Categoría', ancho: 18 }, { t: 'Estado', ancho: 14 }, { t: 'Título', ancho: 24 }, { t: 'Detalle', ancho: 50 }, { t: 'Extra', ancho: 30 }, { t: 'Fila', ancho: 7 }],
+        filas: P.items.map(function (p) { return [p.fecha ? U.fechaLarga(p.fecha) : '', p.fechaServ ? U.fechaLarga(p.fechaServ) : '', p.cat, p.estado, p.titulo, p.det, p.extra, p.ref ? p.ref[1] : '']; }) });
       if (R && !R.error && (o.sec.reclamos || !desdeVisita)) hojas.push({ nombre: 'Reclamos', titulo: i.id + ' · últimos reclamos', subtitulo: resumenReclamos(R) + ' · ' + sub,
         columnas: [{ t: 'Fecha', ancho: 11 }, { t: 'Estado', ancho: 12 }, { t: 'Tipo', ancho: 12 }, { t: 'Categoría', ancho: 16 }, { t: 'Subcategoría', ancho: 18 }, { t: 'Detalle', ancho: 60 },
           { t: 'Producto', ancho: 14 }, { t: 'Servicio', ancho: 18 }, { t: 'Proveedor', ancho: 16 }, { t: 'Responsable', ancho: 14 }, { t: 'Fecha resolución', ancho: 12 }, { t: 'Acciones', ancho: 40 }, { t: 'Fila', ancho: 7 }],

@@ -11,13 +11,14 @@
  * (Implementar → Administrar implementaciones → editar → Nueva versión).
  */
 
-var VERSION_SCRIPT = '1.3.0';
+var VERSION_SCRIPT = '1.4.0';
 
 // ─────────────────────────────── Planillas ───────────────────────────────
 var PLANILLAS = {
   baseDatos:   '1HHI99Y8T2MAII1cFBRV8sJ1rhSOwoel42qt_KeDAFuw', // BASE DE DATOS
   tablero:     '1P57PeQ8WeLJbEovcGNKsT-4K_2AmCXpWF1W-MrwYShQ', // SAE | Tablero Gestión
-  facturacion: '1mku6iQQSy2Vjfa51QhXJ_WUMphHIlT3yYvMdB3baiIc'  // Facturación SAE 2026
+  facturacion: '1mku6iQQSy2Vjfa51QhXJ_WUMphHIlT3yYvMdB3baiIc', // Facturación SAE 2026
+  desarrollo:  '1ib2y4tASwI0NTUQSyH9bK0lsdY-UHvK0XpFx4ctGukE'  // Pedidos Desarrollo Educativo | 2026
 };
 
 // cod: código corto que viaja en cada registro para poder abrir la planilla justo en esa celda
@@ -34,6 +35,22 @@ var HOJAS = {
 // (?accion=reclamos&inst=EP 12) cuando se abre una ficha. Se guardan los últimos MAX_RECLAMOS de cada escuela.
 var RECLAMOS = { planilla: 'tablero', hoja: 'Reclamos', cod: 'RE' };
 var MAX_RECLAMOS = 20;
+
+// Pedidos Desarrollo Educativo | 2026. SOLO LECTURA (?accion=pedidos&inst=...).
+var PEDIDOS_HOJAS = {
+  micros:    { hoja: 'Reporte Micros ',                cod: 'PM' },
+  eventos:   { hoja: 'Reporte Eventos ',               cod: 'PE' },
+  cedem:     { hoja: 'Reporte CEDEM jornada',          cod: 'PC' },
+  cedemAnio: { hoja: 'CEDEM anual',                    cod: 'PCA' },
+  paramount: { hoja: 'Reporte EMAC - Paramount ',      cod: 'PP' },
+  ambiente:  { hoja: 'Reporte Ambiente ',              cod: 'PA' },
+  otros:     { hoja: 'Reporte otros ',                 cod: 'PO' },
+  placas:    { hoja: 'Placas aniversarios ',           cod: 'PL' },
+  uniEst:    { hoja: 'UNIFICADO PBA - ESTATAL',        cod: 'PU' },
+  uniPriv:   { hoja: 'UNIFICADO PBA - DIEGEP (PRIVADA', cod: 'PD' },
+  uniMun:    { hoja: 'MUNICIPALES',                    cod: 'PMU' }
+};
+var MAX_PEDIDOS = 50;
 
 // Montos y N° de factura: se dejan preparados pero APAGADOS. Cuando el equipo decida
 // mostrarlos, se pone en true y se vuelve a publicar (la página ya sabe leerlos).
@@ -52,6 +69,11 @@ function minutosCache_() { return autoPrendida_() ? MINUTOS_CACHE_AUTO : MINUTOS
 var ALIAS = {
   'EEE 501': 'EE 501',
   'ESS 15': 'EES 15',
+  'ES 3': 'EES 03',
+  'ES 19': 'EES 19',
+  'EEA 1': 'ESTETICA',
+  'EEA 01': 'ESTETICA',
+  'JM ARDILLITAS TRAVIESAS': 'JM ARDILLITAS',
   'EPI ESTRELLA DEL BELEN': 'EPI ESTRELLA DE BELEN'
 };
 
@@ -70,6 +92,10 @@ function doGet(e) {
   if (p.accion === 'version') return json_({ ok: true, version: VERSION_SCRIPT });
   if (p.accion === 'reclamos') {
     try { return json_(reclamosDe_(p.inst || '', p.actualizar === '1')); }
+    catch (err) { return json_({ ok: false, version: VERSION_SCRIPT, error: String(err && err.message || err) }); }
+  }
+  if (p.accion === 'pedidos') {
+    try { return json_(pedidosDe_(p.inst || '', p.actualizar === '1')); }
     catch (err) { return json_({ ok: false, version: VERSION_SCRIPT, error: String(err && err.message || err) }); }
   }
   try {
@@ -106,6 +132,7 @@ function desactivarActualizacionAutomatica() {
 function actualizarAutomatico() {
   guardarCache_(JSON.stringify(construirDatos(leerHojas_())));
   try { reclamosDe_('_', true); } catch (e) { Logger.log('Reclamos: ' + e); }
+  try { pedidosDe_('_', true); } catch (e) { Logger.log('Pedidos: ' + e); }
 }
 
 /** Para probar desde el editor: Ejecutar → probar. Mirá el resultado en "Registro de ejecución". */
@@ -133,6 +160,20 @@ function leerHojas_() {
     var ssr = abiertas[RECLAMOS.planilla] || SpreadsheetApp.openById(PLANILLAS[RECLAMOS.planilla]);
     var shr = ssr.getSheetByName(RECLAMOS.hoja);
     if (shr) out.meta[RECLAMOS.cod] = { id: PLANILLAS[RECLAMOS.planilla], gid: shr.getSheetId(), hoja: RECLAMOS.hoja, planilla: ssr.getName() };
+  } catch (e) {}
+  try {
+    var ssd = SpreadsheetApp.openById(PLANILLAS.desarrollo);
+    var nomD = ssd.getName();
+    Object.keys(PEDIDOS_HOJAS).forEach(function (k) {
+      var ph = PEDIDOS_HOJAS[k], shd = ssd.getSheetByName(ph.hoja);
+      if (shd) out.meta[ph.cod] = { id: PLANILLAS.desarrollo, gid: shd.getSheetId(), hoja: ph.hoja, planilla: nomD };
+    });
+    var shDir = ssd.getSheetByName('Direcciones');
+    var shBase = ssd.getSheetByName('Lista base');
+    var shPriv = ssd.getSheetByName('UNIFICADO PBA - DIEGEP (PRIVADA');
+    out.desDirecciones = shDir ? shDir.getDataRange().getValues() : null;
+    out.desBase = shBase ? shBase.getDataRange().getValues() : null;
+    out.desPriv = shPriv ? shPriv.getDataRange().getValues() : null;
   } catch (e) {}
   out.zona = Session.getScriptTimeZone() || 'America/Argentina/Buenos_Aires';
   return out;
@@ -238,13 +279,14 @@ function construirDatos(h) {
     ctx.h = x[1];
     if (h[x[0]]) x[2](h[x[0]], ctx); else aviso_(ctx, 'hoja', 0, 0, 'No se pudo leer la hoja');
   });
+  cargarDesarrolloInst_(h, ctx);
 
   // Instituciones con movimientos (más las de la base aunque no tengan nada, para poder buscarlas)
   var lista = Object.keys(ctx.inst).map(function (id) {
     var i = ctx.inst[id];
     return { id: id, nombre: i.nombre, completo: i.completo || '', gestion: i.gestion || '', tipo: i.tipo || '',
       nivel: i.nivel || '', cue: i.cue || '', matricula: i.matricula || 0, servicio: i.servicio || '',
-      localidad: i.localidad || '', enBase: !!i.enBase, ref: i.ref || null,
+      localidad: i.localidad || '', direccion: i.direccion || '', enBase: !!i.enBase, ref: i.ref || null,
       alias: i.alias ? Object.keys(i.alias) : [], aliasRef: i.alias || {} };
   }).sort(function (a, b) { return a.id < b.id ? -1 : 1; });
 
@@ -512,5 +554,244 @@ function leerObras_(t, ctx) {
   }
 }
 
+// ─────────────────────────────── Pedidos Desarrollo Educativo 2026 ───────────────────────────────
+function esEntidadNoEscolar_(v) {
+  var s = clave_(v);
+  if (!s) return true;
+  if (/^(INSPECTOR|TALLERES EN MOVIMIENTO|CENTRO DE JUBILADOS|MERENDERO|COMEDOR|CLUB |SOCIEDAD DE FOMENTO|PARROQUIA|SIN DATOS)/.test(s)) return true;
+  return false;
+}
+
+function cargarDesarrolloInst_(h, ctx) {
+  var dirMap = {};
+  if (h.desDirecciones && h.desDirecciones.length > 1) {
+    var cd = h.desDirecciones[0];
+    var CD = { nom: cols_(cd, ['Establecimiento'], 0), dir: cols_(cd, ['Direccion', 'Dirección'], 1), loc: cols_(cd, ['Localidad'], 2), gest: cols_(cd, ['Gestion', 'Gestión'], 3) };
+    for (var f = 1; f < h.desDirecciones.length; f++) {
+      var r = h.desDirecciones[f], nom = txt_(r[CD.nom]);
+      if (!nom || esEntidadNoEscolar_(nom)) continue;
+      var id = idInst_(nom);
+      dirMap[id] = { nom: nom, dir: txt_(r[CD.dir]), loc: txt_(r[CD.loc]), gest: txt_(r[CD.gest]) };
+      if (/privad/i.test(dirMap[id].gest) && !ctx.inst[id]) {
+        ctx.inst[id] = { nombre: nom, enBase: true, gestion: 'Privada', direccion: dirMap[id].dir, localidad: dirMap[id].loc, alias: {} };
+      }
+    }
+  }
+  function agregarPrivada(nom, nivel, loc, dir) {
+    nom = txt_(nom);
+    if (!nom || esEntidadNoEscolar_(nom)) return;
+    var id = idInst_(nom);
+    if (!id) return;
+    var dm = dirMap[id] || {};
+    var i = ctx.inst[id];
+    if (!i) {
+      ctx.inst[id] = { nombre: nom, enBase: true, gestion: 'Privada', nivel: txt_(nivel), localidad: txt_(loc) || dm.loc || '', direccion: txt_(dir) || dm.dir || '', alias: {} };
+    } else {
+      if (!i.direccion && (dir || dm.dir)) i.direccion = txt_(dir) || dm.dir || '';
+      if (!i.localidad && (loc || dm.loc)) i.localidad = txt_(loc) || dm.loc || '';
+      if (!i.nivel && nivel) i.nivel = txt_(nivel);
+    }
+  }
+  if (h.desBase && h.desBase.length > 1) {
+    var cb = h.desBase[0], colPriv = cols_(cb, ['Privada'], 2);
+    for (var fb = 1; fb < h.desBase.length; fb++) agregarPrivada(h.desBase[fb][colPriv]);
+  }
+  if (h.desPriv && h.desPriv.length > 3) {
+    var cp = h.desPriv[2];
+    var CP = { niv: cols_(cp, ['NIVEL'], 1), inst: cols_(cp, ['INSTITUCION', 'INSTITUCIÓN'], 2), dir: cols_(cp, ['DIRECCION', 'DIRECCIÓN'], 3), loc: cols_(cp, ['LOCALIDAD'], 4) };
+    for (var fp = 3; fp < h.desPriv.length; fp++) {
+      var rp = h.desPriv[fp];
+      agregarPrivada(rp[CP.inst], rp[CP.niv], rp[CP.loc], rp[CP.dir]);
+    }
+  }
+}
+
+function pedidosDe_(nombre, rehacer) {
+  var id = idInst_(nombre);
+  if (!id) return { ok: false, version: VERSION_SCRIPT, error: 'Falta la institución' };
+  var c = CacheService.getScriptCache();
+  if (!rehacer && c.get('ped_listo') === VERSION_SCRIPT) {
+    var t = c.get('ped_' + id);
+    return { ok: true, version: VERSION_SCRIPT, inst: id, pedidos: t ? JSON.parse(t) : { total: 0, pendientes: 0, items: [] } };
+  }
+  var ssd = SpreadsheetApp.openById(PLANILLAS.desarrollo);
+  var tablas = {};
+  Object.keys(PEDIDOS_HOJAS).forEach(function (k) {
+    var sh = ssd.getSheetByName(PEDIDOS_HOJAS[k].hoja);
+    tablas[k] = sh ? sh.getDataRange().getValues() : null;
+  });
+  var porInst = construirPedidos(tablas, Session.getScriptTimeZone());
+  var claves = Object.keys(porInst);
+  try {
+    for (var i = 0; i < claves.length; i += 50) {
+      var o = {}; claves.slice(i, i + 50).forEach(function (k) { o['ped_' + k] = JSON.stringify(porInst[k]); });
+      c.putAll(o, minutosCache_() * 60);
+    }
+    c.put('ped_listo', VERSION_SCRIPT, minutosCache_() * 60);
+  } catch (e) {}
+  return { ok: true, version: VERSION_SCRIPT, inst: id, pedidos: porInst[id] || { total: 0, pendientes: 0, items: [] } };
+}
+
+function construirPedidos(tablas, zona) {
+  zona = zona || 'America/Argentina/Buenos_Aires';
+  var out = {}, vistos = {};
+  function filaCab(t, candidatos) {
+    if (!t || !t.length) return -1;
+    for (var r = 0; r < Math.min(5, t.length); r++) {
+      var k = t[r].map(clave_);
+      for (var i = 0; i < candidatos.length; i++) {
+        if (k.indexOf(clave_(candidatos[i])) >= 0) return r;
+      }
+    }
+    return 0;
+  }
+  function agregar(instRaw, fecha, cat, est, titulo, det, fechaServ, extra, cod, fila) {
+    var nom = txt_(instRaw);
+    if (!nom || esEntidadNoEscolar_(nom)) return;
+    var id = idInst_(nom);
+    if (!id) return;
+    var o = out[id] || (out[id] = { total: 0, pendientes: 0, items: [] });
+    est = titulo_(est) || 'Sin estado';
+    var catN = clave_(cat);
+    vistos[id] = vistos[id] || [];
+    if (fecha) vistos[id].push({ cat: catN, f: fecha });
+    if (fechaServ && fechaServ !== fecha) vistos[id].push({ cat: catN, f: fechaServ });
+    o.total++;
+    if (/pend|vencid/i.test(est)) o.pendientes++;
+    o.items.push([fecha || '', cat, est, txt_(titulo), txt_(det), fechaServ || '', txt_(extra), cod, fila]);
+  }
+  function yaVisto(id, cat, f1, f2) {
+    var L = vistos[id]; if (!L || !L.length) return false;
+    var catN = clave_(cat);
+    function cerca(a, b) {
+      if (!a || !b) return false;
+      var da = Date.parse(a), db = Date.parse(b);
+      return !isNaN(da) && !isNaN(db) && Math.abs(da - db) <= 5 * 86400000;
+    }
+    for (var i = 0; i < L.length; i++) {
+      if (L[i].cat === catN && (cerca(L[i].f, f1) || cerca(L[i].f, f2))) return true;
+    }
+    return false;
+  }
+  function leerTabla(t, fn) {
+    if (!t || t.length < 2) return;
+    var hIdx = filaCab(t, ['INSTITUCIÓN', 'INSTITUCION', 'NOMBRE DE LA INSTITUCION', 'ESCUELA']);
+    if (hIdx < 0) return;
+    fn(t[hIdx], hIdx, t);
+  }
+  // 1. Reporte Micros
+  leerTabla(tablas.micros, function (c, hIdx, t) {
+    var C = { fSol: cols_(c, ['FECHA DE SOLICITUD'], 1), inst: cols_(c, ['INSTITUCIÓN'], 2), fServ: cols_(c, ['FECHA DE SERVICIO'], 6),
+      cantM: cols_(c, ['CANT DE MICROS'], 7), cantP: cols_(c, ['CANT DE PERSONAS'], 8), hSal: cols_(c, ['HORA SALIDA'], 10),
+      dest: cols_(c, ['DESTINO'], 13), est: cols_(c, ['ESTADO'], 14) };
+    for (var f = hIdx + 1; f < t.length; f++) {
+      var r = t[f]; if (!txt_(r[C.inst])) continue;
+      var cm = num_(r[C.cantM]), cp = num_(r[C.cantP]);
+      var ex = [cm ? cm + (cm === 1 ? ' micro' : ' micros') : '', cp ? cp + ' pers.' : '', txt_(r[C.hSal]) ? 'Salida ' + txt_(r[C.hSal]).slice(0, 5) : ''].filter(Boolean).join(' · ');
+      agregar(r[C.inst], fecha_(r[C.fSol], zona), 'Micros', r[C.est], 'Micros escolares', txt_(r[C.dest]), fecha_(r[C.fServ], zona), ex, 'PM', f + 1);
+    }
+  });
+  // 2. Reporte Eventos
+  leerTabla(tablas.eventos, function (c, hIdx, t) {
+    var C = { fSol: cols_(c, ['FECHA DE SOLICITUD'], 1), inst: cols_(c, ['INSTITUCIÓN'], 2), tipo: cols_(c, ['TIPO DE SERVICIO'], 5),
+      mot: cols_(c, ['MOTIVO'], 7), fServ: cols_(c, ['FECHA DE SERVICIO'], 8), hor: cols_(c, ['Horario'], 9), est: cols_(c, ['ESTADO'], 10), acc: cols_(c, ['LINEAS DE ACCIÓN'], 13) };
+    for (var f = hIdx + 1; f < t.length; f++) {
+      var r = t[f]; if (!txt_(r[C.inst])) continue;
+      var ex = [txt_(r[C.hor]) !== '-' ? txt_(r[C.hor]) : '', txt_(r[C.acc])].filter(Boolean).join(' · ');
+      agregar(r[C.inst], fecha_(r[C.fSol], zona), 'Eventos', r[C.est], txt_(r[C.tipo]) || 'Evento', txt_(r[C.mot]), fecha_(r[C.fServ], zona), ex, 'PE', f + 1);
+    }
+  });
+  // 3. Reporte CEDEM jornada
+  leerTabla(tablas.cedem, function (c, hIdx, t) {
+    var C = { fSol: cols_(c, ['FECHA DE SOLICITUD'], 1), inst: cols_(c, ['INSTITUCIÓN'], 2), ced: cols_(c, ['CEDEM N°'], 4),
+      esp: cols_(c, ['ESPACIO'], 6), mot: cols_(c, ['MOTIVO'], 7), fServ: cols_(c, ['FECHA DE SERVICIO'], 8), est: cols_(c, ['ESTADO'], 9) };
+    for (var f = hIdx + 1; f < t.length; f++) {
+      var r = t[f]; if (!txt_(r[C.inst])) continue;
+      var tit = [txt_(r[C.ced]), txt_(r[C.esp])].filter(Boolean).join(' · ') || 'CEDEM';
+      agregar(r[C.inst], fecha_(r[C.fSol], zona), 'CEDEM', r[C.est], tit, txt_(r[C.mot]), fecha_(r[C.fServ], zona), '', 'PC', f + 1);
+    }
+  });
+  // 4. CEDEM anual (tabla derecha)
+  if (tablas.cedemAnio && tablas.cedemAnio.length > 1) {
+    var ca = tablas.cedemAnio[0];
+    var colEsc = -1; for (var j = 0; j < ca.length; j++) if (clave_(ca[j]) === 'ESCUELA') { colEsc = j; break; }
+    if (colEsc >= 0) {
+      for (var fa = 1; fa < tablas.cedemAnio.length; fa++) {
+        var ra = tablas.cedemAnio[fa], escA = txt_(ra[colEsc]);
+        if (!escA) continue;
+        var anios = [];
+        for (var k = colEsc + 1; k < Math.min(ca.length, colEsc + 5); k++) {
+          if (txt_(ra[k])) anios.push(String(Math.round(num_(ca[k]) || 0) || txt_(ca[k])) + ': ' + txt_(ra[k]));
+        }
+        if (anios.length) agregar(escA, '2026-01-01', 'CEDEM', 'Asignado', 'Uso anual CEDEM', anios.join(' · '), '', '', 'PCA', fa + 1);
+      }
+    }
+  }
+  // 5. Reporte EMAC - Paramount
+  leerTabla(tablas.paramount, function (c, hIdx, t) {
+    var C = { fSol: cols_(c, ['FECHA DE SOLICITUD'], 1), inst: cols_(c, ['INSTITUCIÓN'], 2), tipo: cols_(c, ['TIPO DE SERVICIO'], 5),
+      mot: cols_(c, ['MOTIVO'], 7), fServ: cols_(c, ['FECHA DE SERVICIO'], 8), hor: cols_(c, ['Horario'], 9), cant: cols_(c, ['Cantidad de personas'], 10), est: cols_(c, ['ESTADO'], 11) };
+    for (var f = hIdx + 1; f < t.length; f++) {
+      var r = t[f]; if (!txt_(r[C.inst])) continue;
+      var ex = [txt_(r[C.hor]), txt_(r[C.cant])].filter(Boolean).join(' · ');
+      agregar(r[C.inst], fecha_(r[C.fSol], zona), 'EMAC / Paramount', r[C.est], txt_(r[C.tipo]) || 'Paramount / EMAC', txt_(r[C.mot]), fecha_(r[C.fServ], zona), ex, 'PP', f + 1);
+    }
+  });
+  // 6. Reporte Ambiente
+  leerTabla(tablas.ambiente, function (c, hIdx, t) {
+    var C = { inst: cols_(c, ['INSTITUCIÓN'], 1), fSol: cols_(c, ['FECHA DE SOLICITUD'], 6), est: cols_(c, ['ESTADO'], 8),
+      obs: cols_(c, ['OBSERVACIONES'], 9), tipo: cols_(c, ['Tipo de pedido'], 10), rep: cols_(c, ['N° REPORTE'], 12), acc: cols_(c, ['ACCIONES'], 13) };
+    for (var f = hIdx + 1; f < t.length; f++) {
+      var r = t[f]; if (!txt_(r[C.inst])) continue;
+      var rep = txt_(r[C.rep]); if (/sin n/i.test(rep)) rep = '';
+      var ex = [rep ? 'Reporte ' + rep : '', txt_(r[C.acc])].filter(Boolean).join(' · ');
+      agregar(r[C.inst], fecha_(r[C.fSol], zona), 'Ambiente', r[C.est], txt_(r[C.tipo]) || 'Pedido de Ambiente', txt_(r[C.obs]), '', ex, 'PA', f + 1);
+    }
+  });
+  // 7. Reporte otros
+  leerTabla(tablas.otros, function (c, hIdx, t) {
+    var C = { fSol: cols_(c, ['FECHA DE SOLICITUD'], 1), inst: cols_(c, ['INSTITUCIÓN'], 2), mot: cols_(c, ['MOTIVO'], 5), est: cols_(c, ['ESTADO'], 6), acc: cols_(c, ['LINEAS DE ACCIÓN'], 7) };
+    for (var f = hIdx + 1; f < t.length; f++) {
+      var r = t[f]; if (!txt_(r[C.inst])) continue;
+      agregar(r[C.inst], fecha_(r[C.fSol], zona), 'Otros', r[C.est], 'Pedido varios', txt_(r[C.mot]), '', txt_(r[C.acc]), 'PO', f + 1);
+    }
+  });
+  // 8. Placas aniversarios
+  leerTabla(tablas.placas, function (c, hIdx, t) {
+    var C = { inst: cols_(c, ['NOMBRE DE LA INSTITUCION'], 0), aniv: cols_(c, ['N° ANIVERSARIO'], 1), fund: cols_(c, ['AÑO FUNDACION'], 3), det: cols_(c, ['DETALLE'], 4), est: cols_(c, ['Placa'], 5) };
+    for (var f = hIdx + 1; f < t.length; f++) {
+      var r = t[f]; if (!txt_(r[C.inst])) continue;
+      var tit = 'Placa aniversario' + (txt_(r[C.aniv]) ? ' (' + txt_(r[C.aniv]) + ')' : '');
+      agregar(r[C.inst], '2026-01-01', 'Placas aniversario', txt_(r[C.est]) || 'Pendiente', tit, txt_(r[C.det]), '', '', 'PL', f + 1);
+    }
+  });
+  // 9. Complemento desde UNIFICADO PBA / DIEGEP / MUNICIPALES (solo si no está ya en un Reporte)
+  var CAT_UNI = { 'AMBIENTE': 'Ambiente', 'CEDEM': 'CEDEM', 'EVENTOS': 'Eventos', 'MICROS': 'Micros' };
+  [['uniEst', 'PU'], ['uniPriv', 'PD'], ['uniMun', 'PMU']].forEach(function (u) {
+    leerTabla(tablas[u[0]], function (c, hIdx, t) {
+      var C = { inst: cols_(c, ['INSTITUCIÓN', 'INSTITUCION'], 1), fSol: cols_(c, ['FECHA DE SOLICITUD'], 6), fRes: cols_(c, ['FECHA RESOLUCIÓN'], 8),
+        sec: cols_(c, ['SECRETARÍA'], 9), cat: cols_(c, ['CATEGORIA'], 10), est: cols_(c, ['ESTADO'], 11), obs: cols_(c, ['OBSERVACIONES'], 12), fEv: cols_(c, ['FECHA EVENTO'], 17) };
+      for (var f = hIdx + 1; f < t.length; f++) {
+        var r = t[f], nom = txt_(r[C.inst]);
+        if (!nom || esEntidadNoEscolar_(nom)) continue;
+        var id = idInst_(nom), fSol = fecha_(r[C.fSol], zona), fEv = C.fEv >= 0 ? fecha_(r[C.fEv], zona) : '';
+        var catRaw = clave_(r[C.cat]), cat = CAT_UNI[catRaw] || (catRaw ? titulo_(r[C.cat]) : 'Otros');
+        if (yaVisto(id, cat, fSol, fEv)) continue;
+        var det = [txt_(r[C.sec]) ? 'Área: ' + titulo_(r[C.sec]) : '', txt_(r[C.obs])].filter(Boolean).join(' · ');
+        agregar(nom, fSol, cat, r[C.est], 'Pedido ' + cat.toLowerCase(), det, fEv, '', u[1], f + 1);
+      }
+    });
+  });
+
+  Object.keys(out).forEach(function (id) {
+    out[id].items.sort(function (a, b) {
+      var fa = a[5] || a[0] || '', fb = b[5] || b[0] || '';
+      return fa === fb ? b[8] - a[8] : (fa < fb ? 1 : -1);
+    });
+    out[id].items = out[id].items.slice(0, MAX_PEDIDOS);
+  });
+  return out;
+}
+
 // Para poder probarlo fuera de Google (node)
-if (typeof module !== 'undefined') module.exports = { construirDatos: construirDatos, construirReclamos: construirReclamos, idInst_: idInst_, VERSION_SCRIPT: VERSION_SCRIPT };
+if (typeof module !== 'undefined') module.exports = { construirDatos: construirDatos, construirReclamos: construirReclamos, construirPedidos: construirPedidos, idInst_: idInst_, VERSION_SCRIPT: VERSION_SCRIPT };
