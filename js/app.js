@@ -2,11 +2,12 @@
 (function () {
   var $ = U.$, $$ = U.$$, esc = U.esc, n = U.n, T = U.TIPOS;
   var TIPOS = ['E', 'O', 'A'];
+  var TIPOS_FICHA = ['O', 'A', 'E'];
   var anioActual = new Date().getFullYear();
 
   var S = {
     vista: 'buscador', inst: null,
-    ficha: fichaNueva('E'),
+    ficha: fichaNueva('O'),
     lista: { col: 'ultimo', dir: -1 },
     g: gNuevo('reg', 25),
     r: rNuevo(),
@@ -231,12 +232,12 @@
   window.addEventListener('popstate', function () { leerUrl(); irA(S.vista, false); });
 
   function abrirFicha(id) {
-    S.inst = id; S.ficha = fichaNueva('E');
-    var i = Datos.inst.get(id); if (i && !i.E) S.ficha.tab = i.A ? 'A' : i.O ? 'O' : 'E';
+    S.inst = id; S.ficha = fichaNueva('O');
+    var i = Datos.inst.get(id); if (i && !i.O) S.ficha.tab = i.A ? 'A' : i.E ? 'E' : 'O';
     var cosa = $('#bCosa') && $('#bCosa').value.trim();
     if (cosa && i) {                 // vino de "Buscar por cosa": el detalle abre filtrado y en la pestaña donde más aparece
       var cu = { E: 0, O: 0, A: 0 }; (IDX.porInst.get(id) || []).forEach(function (r) { if (pasaCosa(r, cosa)) cu[r.t]++; });
-      var mejor = ['E', 'A', 'O'].sort(function (a, b) { return cu[b] - cu[a]; })[0];
+      var mejor = ['O', 'A', 'E'].sort(function (a, b) { return cu[b] - cu[a]; })[0];
       if (cu[mejor]) { S.ficha.q = cosa; S.ficha.tab = mejor; }
     }
     $('#q').value = ''; cerrarSug();
@@ -440,17 +441,12 @@
       '<button class="btn btn-secondary btn-sm" id="fCerrar" title="Volver a la lista">✕</button></div></div></div></article>';
 
     html += '<div class="kpis kpis-ficha">' +
-      kpi('E', '📦 Entregas', n(por.E.length), n(u) + ' unidades') +
       kpi('O', '🏗️ Obras', n(por.O.length), resumenCats(por.O)) +
       kpi('A', '🛠️ Arreglos', n(por.A.length), resumenCats(por.A)) +
+      kpi('E', '📦 Entregas', n(por.E.length), n(u) + ' unidades') +
       '<div class="kpi kpi-ult"><div class="et">🕒 <span class="solo-pc">Último movimiento</span><span class="solo-cel">Último</span></div><div class="val" style="font-size:1.25rem">' + (ult ? fechaReg(ult) : '—') + '</div><div class="sub">' +
       (ult ? esc(T[ult.t].uno + ' · ' + ult.cat) : 'Sin registros') + '</div></div>' +
       '<div class="kpi kpi-anio"><div class="et">📅 En ' + anioActual + '</div><div class="val">' + n(esteAnio) + '</div><div class="sub">registros este año</div></div></div>';
-
-    html += '<article class="card" id="fReclamos"><div class="card-header"><div><h2>📣 Últimos reclamos</h2><p class="card-subtitle" id="fRecSub">Cargando…</p></div>' +
-      '<div class="fila"><span class="chico muted">Mostrar últimos</span><div class="pestanas chicas" id="fRecN" role="tablist">' + [5, 10, 20].map(function (k) {
-        return '<button role="tab" data-n="' + k + '" aria-selected="' + (recN() === k) + '">' + k + '</button>'; }).join('') + '</div></div></div>' +
-      '<div class="card-body"><div id="fRecLista"><div class="esqueleto" style="height:60px"></div></div></div></article>';
 
     html += '<div class="grilla g2 solo-pc"><article class="card"><div class="card-header"><div><h2>📈 Línea de tiempo</h2><p class="card-subtitle" id="fAnualSub"></p></div>' +
       '<div class="fila"><select id="fAnioMes" aria-label="Año a ver por mes" class="' + (S.ficha.escala === 'mes' ? '' : 'oculto') + '"></select>' +
@@ -460,7 +456,7 @@
       '<article class="card"><div class="card-header"><div><h2>🗂️ Qué recibió</h2><p class="card-subtitle">Por categoría o rubro (registros)</p></div></div><div class="card-body"><div id="fCats"></div></div></article></div>';
 
     html += '<article class="card"><div class="card-header"><div><h2>📋 Detalle</h2><p class="card-subtitle" id="fSub"></p></div>' +
-      '<div class="pestanas chicas" id="fTabs" role="tablist">' + TIPOS.map(function (t) {
+      '<div class="pestanas chicas" id="fTabs" role="tablist">' + TIPOS_FICHA.map(function (t) {
         return '<button role="tab" data-t="' + t + '" aria-selected="' + (S.ficha.tab === t) + '">' + T[t].icono + ' ' + T[t].nombre + ' <span class="cuenta">' + por[t].length + '</span></button>';
       }).join('') + '</div></div><div class="card-body"><div class="filtros filtros-f-q">' +
       '<div class="campo ancho"><label for="fQ">Buscar en el detalle</label><input type="search" id="fQ" placeholder="ej. ventilador, termotanque" value="' + esc(S.ficha.q) + '"></div></div>' +
@@ -479,6 +475,11 @@
       '<div class="fila" style="margin:-.2rem 0 .8rem;justify-content:space-between"><label class="check"><input type="checkbox" id="fSinFecha"' + (S.ficha.sinFecha ? ' checked' : '') +
       '> Incluir registros sin fecha exacta (solo año)</label><button type="button" class="btn btn-secondary btn-sm" id="fLimpiar">✖ Limpiar filtros</button></div></div>' +
       '<div class="tabla-caja alto-max" id="fTabla"></div></div></article>';
+
+    html += '<article class="card" id="fReclamos"><div class="card-header"><div><h2>📣 Últimos reclamos</h2><p class="card-subtitle" id="fRecSub">Cargando…</p></div>' +
+      '<div class="fila"><span class="chico muted">Mostrar últimos</span><div class="pestanas chicas" id="fRecN" role="tablist">' + [5, 10, 20].map(function (k) {
+        return '<button role="tab" data-n="' + k + '" aria-selected="' + (recN() === k) + '">' + k + '</button>'; }).join('') + '</div></div></div>' +
+      '<div class="card-body"><div id="fRecLista"><div class="esqueleto" style="height:60px"></div></div></div></article>';
     cont.innerHTML = html;
 
     pintarLineaTiempo(i, regs, por);
@@ -605,7 +606,7 @@
   // ───────────────────────── Ficha para visita (imprimir / PDF / Excel)
   var CLAVE_VISITA = 'sae-ficha-visita';
   var SECCIONES = [['datos', '🏫 Datos de la escuela'], ['resumen', '📊 Resumen'],
-    ['E', '📦 Entregas'], ['O', '🏗️ Obras'], ['A', '🛠️ Arreglos'], ['reclamos', '📣 Últimos reclamos']];   // los reclamos van al final de la hoja
+    ['O', '🏗️ Obras'], ['A', '🛠️ Arreglos'], ['E', '📦 Entregas'], ['reclamos', '📣 Últimos reclamos']];   // obras y arreglos primero, luego entregas, y reclamos al final
   var COLS_V = [['fecha', 'Fecha'], ['cat', 'Categoría / rubro'], ['det', 'Detalle'], ['cant', 'Cantidad'], ['prov', 'Proveedor'], ['fuente', 'Planilla']];
   var COLS_R = [['estado', 'Estado'], ['fecha', 'Fecha'], ['tema', 'Tipo y categoría'], ['det', 'Detalle'], ['res', 'Resolución'], ['resp', 'Responsable'], ['acc', 'Acciones']];
   function opcionesVisita() {
@@ -674,6 +675,7 @@
   }
   function listaTipo(regs, t, o) {   // (regs puede venir ya filtrado por tipo)
     var l = regs.filter(function (r) { return r.t === t; });
+    if (t === 'E') l = agruparUtensilios(l);
     if (t !== 'O' && o.agrupar) l = agruparArreglos(l);
     return l.sort(function (a, b) { return a.orden < b.orden ? 1 : a.orden > b.orden ? -1 : 0; });
   }
@@ -687,7 +689,7 @@
       '<fieldset><legend>Período</legend><div class="opciones">' + radio('periodo', [['todo', 'Todo'], ['1m', 'Último mes'], ['3m', '3 meses'], ['6m', '6 meses'], ['12m', '1 año'], ['pers', 'Elegir fechas'], ['ficha', 'Lo que tengo filtrado en la ficha']], o.periodo) + '</div>' +
       '<div class="opciones v-fechas" id="vFechas"' + (o.periodo === 'pers' ? '' : ' hidden') + '><label class="campo">Desde<input type="date" id="vDesde" value="' + esc(o.desde) + '"></label>' +
       '<label class="campo">Hasta<input type="date" id="vHasta" value="' + esc(o.hasta) + '"></label><span class="chico muted">Podés dejar una vacía (desde el principio / hasta hoy).</span></div></fieldset>' +
-      '<fieldset><legend>Cuántos mostrar (los más recientes)</legend>' + TIPOS.map(function (t) {
+      '<fieldset><legend>Cuántos mostrar (los más recientes)</legend>' + TIPOS_FICHA.map(function (t) {
         return '<div class="opciones v-lim"><span class="v-lim-et">' + T[t].icono + ' ' + T[t].nombre + '</span>' + radio('lim' + t, [[5, '5'], [10, '10'], [20, '20'], ['todos', 'Todos']], o.lim[t]) + '</div>';
       }).join('') + '<p class="chico muted" style="margin:.3rem 0 .4rem">Con “Agrupar” activado, en arreglos y facturación cada <b>día</b> cuenta como 1 (con todos sus trabajos adentro).</p>' +
       '<label class="check"><input type="checkbox" data-g="x" data-k="resumir"' + (o.resumir ? ' checked' : '') + '> Resumir lo anterior a ' + new Date().getFullYear() + ' en un renglón por categoría (ej. “Utensilios · 2023–2025: Cuchillos (94), Compotera (20)…”)</label></fieldset>' +
@@ -703,7 +705,7 @@
       $$('input[type=checkbox][data-g]', m).forEach(function (c) { if (c.dataset.g === 'x') r[c.dataset.k] = c.checked; else r[c.dataset.g][c.dataset.k] = c.checked; });
       r.desde = $('#vDesde', m).value; r.hasta = $('#vHasta', m).value;
       r.periodo = $('input[name=v_periodo]:checked', m).value; r.recN = Number($('input[name=v_recN]:checked', m).value);
-      r.lim = {}; TIPOS.forEach(function (t) { var v = $('input[name=v_lim' + t + ']:checked', m).value; r.lim[t] = v === 'todos' ? 'todos' : Number(v); });
+      r.lim = {}; TIPOS_FICHA.forEach(function (t) { var v = $('input[name=v_lim' + t + ']:checked', m).value; r.lim[t] = v === 'todos' ? 'todos' : Number(v); });
       try { localStorage.setItem(CLAVE_VISITA, JSON.stringify(r)); } catch (e) {}
       return r;
     }
@@ -747,12 +749,12 @@
     if (o.sec.resumen) {
       var por = { E: [], O: [], A: [] }; sel.forEach(function (r) { por[r.t].push(r); });
       var ult = sel.slice().sort(function (a, b) { return a.orden < b.orden ? 1 : -1; })[0];
-      var k = TIPOS.map(function (t) { return [n(por[t].length), T[t].nombre + (t === 'E' ? ' · ' + n(por.E.reduce(function (s, r) { return s + r.cant; }, 0)) + ' u.' : ''), t]; });
+      var k = TIPOS_FICHA.map(function (t) { return [n(por[t].length), T[t].nombre + (t === 'E' ? ' · ' + n(por.E.reduce(function (s, r) { return s + r.cant; }, 0)) + ' u.' : ''), t]; });
       k.push([ult ? String(fechaReg(ult)) : '—', 'Último movimiento' + (ult ? ' · ' + T[ult.t].uno + ' · ' + ult.cat : '')]);
       if (R && !R.error) k.push([n(R.abiertos), 'Reclamos sin resolver']);
       M.secciones.push({ tipo: 'resumen', titulo: 'Resumen', icono: '📊', items: k });
     }
-    TIPOS.forEach(function (t) {
+    TIPOS_FICHA.forEach(function (t) {
       if (!o.sec[t]) return;
       var anioAct = new Date().getFullYear(), base = sel.filter(function (r) { return r.t === t; });
       var rgV = rangoVisita(o), resumir = o.resumir && (!rgV || rgV[1] >= anioAct + '-01-01');   // si todo el período es de años anteriores, va en detalle
@@ -763,7 +765,7 @@
         nota: base.length ? '' : 'Sin registros en este período.',
         filas: vis.map(function (r) {
           var v = { fecha: r.grupo ? fechaGrupo(r) : String(fechaReg(r)), cat: r.cat,
-            det: r.grupo ? r.det + ': ' + r.items.map(function (x) { return x.det.replace(/:\s*$/, '') + (x.cant > 1 ? ' (' + x.cant + ')' : ''); }).join(' · ') : r.det,
+            det: r.grupo ? r.det + ': ' + (r.resumen || r.items.map(function (x) { return x.det.replace(/:\s*$/, '') + (x.cant > 1 ? ' (' + x.cant + ')' : ''); }).join(' · ')) : r.det,
             cant: n(r.cant), prov: r.prov, fuente: r.fuente };
           var f = cols.map(function (c) { return v[c[0]] || ''; }); f.grupo = !!r.grupo; f.un = !!r.un; return f;
         }).concat(res.map(function (g) {
@@ -891,7 +893,7 @@
       if (o.sec.datos || !desdeVisita) hojas.push({ nombre: 'Datos', titulo: i.id + ' · datos de la escuela', subtitulo: sub, columnas: [{ t: 'Dato', ancho: 24 }, { t: 'Valor', ancho: 60 }],
         filas: [['Institución', i.id], ['Nombre completo', i.completo], ['Dirección', i.direccion], ['Localidad', i.localidad], ['Directora / director', i.directora], ['Cargo', i.cargo],
           ['Nivel', i.nivel], ['Gestión', i.gestion], ['CUE', i.cue], ['Matrícula / cupo SAE', i.matricula || ''], ['Servicio SAE', i.servicio], ['Cómo llegar (Google Maps)', urlComoLlegar(i)]].filter(function (x) { return x[1]; }) });
-      TIPOS.forEach(function (t) {
+      TIPOS_FICHA.forEach(function (t) {
         if (desdeVisita && !o.sec[t]) return;
         var l = listaTipo(sel, t, desdeVisita ? o : { agrupar: true }), tot = l.length;
         if (desdeVisita) l = l.slice(0, limVisita(o, t));
@@ -950,14 +952,15 @@
       if (!r.fecha && (F.mes || rg)) sinF++;
       return true;
     });
-    var lista = t !== 'O' ? agruparArreglos(rs) : rs.slice();
+    var lista = t === 'E' ? agruparArreglos(agruparUtensilios(rs)) : t !== 'O' ? agruparArreglos(rs) : rs.slice();
     lista.sort(function (a, b) { return a.orden < b.orden ? 1 : a.orden > b.orden ? -1 : 0; });
     if (F.orden === 'viejo') lista.reverse();
     else if (F.orden === 'cant') lista.sort(function (a, b) { return b.cant - a.cant || (a.orden < b.orden ? 1 : -1); });
     var u = rs.reduce(function (s, r) { return s + r.cant; }, 0);
+    var hayUt = lista.some(function (x) { return x.porAnio; });
     $('#fSub').textContent = n(rs.length) + ' ' + T[t].nombre.toLowerCase() + (t !== 'O' ? ' · ' + n(u) + ' unidades' : '') + (rs.length !== base.length ? ' (filtrado de ' + n(base.length) + ')' : '') +
       (sinF ? ' · ' + n(sinF) + ' sin fecha exacta incluidos por año' : '') +
-      (lista.length < rs.length ? ' · agrupados por día en ' + n(lista.length) + ' filas (tocá una para ver el detalle)' : '');
+      (lista.length < rs.length ? ' · agrupados' + (hayUt ? '' : ' por día') + ' en ' + n(lista.length) + ' filas (tocá una para ver el detalle)' : '');
     $$('.kpi[data-kpi]').forEach(function (k) { k.onclick = function () { S.ficha.tab = k.dataset.kpi; S.ficha.cat = ''; S.ficha.prov = ''; pintarFicha(); $('#fTabla').scrollIntoView({ behavior: 'smooth', block: 'center' }); }; });
     cuentaPleg('fPleg', ['periodo', 'anio', 'mes', 'cat', 'prov'].filter(function (k) { return F[k]; }).length + (F.orden && F.orden !== 'nuevo' ? 1 : 0) + (F.sinFecha ? 0 : 1));
     var verF = esCel() ? tandaCel(F, [S.inst, t, F.q, F.periodo, F.desde, F.hasta, F.anio, F.mes, F.cat, F.prov, F.orden, F.sinFecha].join('|')) : lista.length;
@@ -1029,10 +1032,43 @@
       cant: items.reduce(function (s, r) { return s + r.cant; }, 0), det: items.length + (items.length === 1 ? ' trabajo' : ' trabajos'), items: items, ref: p.ref, monto: null, fact: '' };
     return Object.assign(g, extra || {});
   }
+  function agruparUtensilios(rs) {
+    var aparte = [], porAnio = new Map();
+    rs.forEach(function (r) {
+      if (r.t !== 'E' || U.norm(r.cat) !== 'utensilios') { aparte.push(r); return; }
+      var k = (r.inst || '') + '|' + (r.anio || 'sf');
+      var l = porAnio.get(k); if (!l) porAnio.set(k, l = []); l.push(r);
+    });
+    var out = aparte.slice();
+    porAnio.forEach(function (l, k) {
+      if (l.length === 1) { out.push(l[0]); return; }
+      l.sort(function (a, b) { return a.orden < b.orden ? 1 : a.orden > b.orden ? -1 : 0; });
+      var p = l[0], fechas = l.map(function (r) { return r.fecha; }).filter(Boolean).sort();
+      var provs = valores(l, function (r) { return r.prov; }), fuentes = valores(l, function (r) { return r.fuente; });
+      var items = new Map();
+      l.forEach(function (r) {
+        var et = String(r.det || '(sin detalle)').replace(/:\s*$/, '').trim(), nk = U.norm(et), it = items.get(nk);
+        if (!it) items.set(nk, it = { et: et, c: 0 });
+        it.c += r.cant || 0;
+      });
+      var its = Array.from(items.values()).sort(function (a, b) { return b.c - a.c || ordenEs(a.et, b.et); });
+      var res = its.slice(0, 4).map(function (x) { return x.et + (x.c ? ' (' + n(x.c) + ')' : ''); }).join(' · ') + (its.length > 4 ? ' …' : '');
+      out.push({
+        grupo: true, porAnio: true, key: 'UT|' + k, t: 'E', un: false, inst: p.inst, I: p.I, cat: p.cat,
+        prov: provs.length <= 2 ? provs.join(', ') : provs[0] + ' (+' + (provs.length - 1) + ')',
+        fuente: fuentes.length <= 2 ? fuentes.join(', ') : 'Varias',
+        fecha: fechas.length ? fechas[fechas.length - 1] : '', desde: fechas.length ? fechas[0] : '',
+        anio: p.anio, orden: p.orden,
+        cant: l.reduce(function (s, r) { return s + r.cant; }, 0),
+        det: l.length + ' entregas', resumen: res, items: l, ref: p.ref, monto: null, fact: ''
+      });
+    });
+    return out;
+  }
   function agruparArreglos(rs, porEscuela) {
     var aparte = [], porDia = new Map();
     rs.forEach(function (r) {
-      if (!r.fecha || (r.fuente !== 'FACTURACION ITEMS' && r.fuente !== 'FACTURACION UNIDADES')) { aparte.push(r); return; }
+      if (r.grupo || !r.fecha || (r.fuente !== 'FACTURACION ITEMS' && r.fuente !== 'FACTURACION UNIDADES')) { aparte.push(r); return; }
       var k = r.fecha + '|' + r.t + '|' + r.fuente + '|' + r.cat + '|' + r.prov + (porEscuela ? '' : '|' + r.inst);
       var l = porDia.get(k); if (!l) porDia.set(k, l = []); l.push(r);
     });
@@ -1050,6 +1086,7 @@
     return out;
   }
   function fechaGrupo(g) {            // 05–06/10/25 · 30/09–01/10/25 · 31/12/25–01/01/26
+    if (g.porAnio) return g.anio ? String(g.anio) : 's/f';
     if (g.desde === g.fecha) return U.fecha(g.fecha);
     var a = U.fecha(g.desde), b = U.fecha(g.fecha);
     if (a.slice(3) === b.slice(3)) return a.slice(0, 2) + '–' + b;
@@ -1087,11 +1124,12 @@
       var ab = ABIERTOS.has(g.key), k = esc(g.key), hijos = g.subs || g.items;
       var titulo = g.subs ? (g.nEsc > 1 ? n(g.nEsc) + ' escuelas · ' : '') + g.det : g.det;
       var instHtml = g.subs ? (g.nEsc > 1 ? '<span class="muted">' + n(g.nEsc) + ' escuelas</span>' : linkInst(g.inst)) : linkInst(g.inst);
+      var resTxt = g.resumen || resumenDe(g.items);
       var fila0 = '<tr class="' + (g.sub ? 'fila-sub' : 'fila-grupo') + (g.un ? ' un' : '') + (ab ? ' abierto' : '') + '" data-grupo="' + k + '"' + attrs(anc) + ' tabindex="0" aria-expanded="' + ab + '" title="Tocá para ' + (ab ? 'cerrar' : 'abrir') + '">' +
         (conInst ? celda('c-t', T[g.t].uno, etiquetaTipo(g.t)) : '') + celda('fecha c-fecha', fechaGrupo(g)) +
         (conInst ? celda('inst c-inst', g.inst || (g.nEsc + ' escuelas'), instHtml) : '') +
         celda('c-cat', g.cat, U.icono(g.cat) + '&nbsp;' + esc(g.cat)) +
-        celda('c-det', titulo + ': ' + resumenDe(g.items), (g.sub ? '<span class="sangria">↳</span> ' : '') + '<span class="flecha-grupo">▸</span> <b>' + esc(titulo) + '</b> <span class="muted">· ' + esc(resumenDe(g.items)) + '</span>') +
+        celda('c-det', titulo + ': ' + resTxt, (g.sub ? '<span class="sangria">↳</span> ' : '') + '<span class="flecha-grupo">▸</span> <b>' + esc(titulo) + '</b> <span class="muted">· ' + esc(resTxt) + '</span>') +
         celda('num c-cant', n(g.cant)) + celda('chico c-prov', g.prov) + (m ? '<td class="c-monto"></td><td class="c-fact"></td>' : '') + celda('fuente c-fuente', g.fuente) + '<td class="ir c-ir"></td></tr>';
       var anc2 = anc.concat([g.key]);
       var cu = g.un ? ' un' : '';
@@ -1115,7 +1153,7 @@
     function agregar(r, nivel) {
       var sang = new Array(nivel + 1).join('    ');
       if (!r.grupo) { var f0 = paraExcel(r); if (nivel) f0[8] = sang + '↳ ' + f0[8]; out.push(f0); return; }
-      var f = paraExcel(r.items[0]); f[1] = U.fechaLarga(r.fecha); f[9] = r.cant; f[11] = ''; f[14] = '';
+      var f = paraExcel(r.items[0]); f[1] = r.porAnio ? (r.anio ? String(r.anio) : 'Sin fecha') : U.fechaLarga(r.fecha); f[9] = r.cant; f[11] = ''; f[14] = '';
       f[8] = sang + '▸ ' + (r.subs && r.nEsc > 1 ? r.nEsc + ' escuelas · ' : '') + r.det;
       if (r.subs && r.nEsc > 1) { f[3] = ''; f[4] = ''; f[5] = ''; f[6] = ''; }
       out.push(f);

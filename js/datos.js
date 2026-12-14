@@ -175,9 +175,17 @@
     var vacio = { total: 0, abiertos: 0, abiertoMasViejo: '', items: [] };
     function guardar(r) {
       r = r || vacio;
-      r.items = (r.items || []).map(function (x) {
+      var items = (r.items || []).map(function (x) {
         return { fecha: x[0], estado: x[1], tipo: x[2], cat: x[3], sub: x[4], det: x[5], prod: x[6], serv: x[7], prov: x[8], resp: x[9], fres: x[10], acc: x[11], prob: x[12], ref: ['RE', x[13], 1] };
+      }).filter(function (x) {
+        return U.norm(x.sub) === 'alimentos';
       });
+      var abiertos = 0, masViejo = '';
+      items.forEach(function (x) {
+        var ab = !/resuel/i.test(x.estado) && x.estado !== 'Sin estado';
+        if (ab) { abiertos++; if (x.fecha && (!masViejo || x.fecha < masViejo)) masViejo = x.fecha; }
+      });
+      r = { total: items.length, abiertos: abiertos, abiertoMasViejo: masViejo, items: items };
       Datos.recCache.set(id, r); return r;
     }
     if (Datos.recPrueba) return Promise.resolve(guardar(Datos.recPrueba[id]));
