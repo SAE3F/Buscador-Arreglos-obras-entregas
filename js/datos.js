@@ -46,12 +46,19 @@
       enriquecer(i);
       inst.set(i.id, i);
     });
-    var regs = (j.registros || []).map(function (r, k) {
+    var estSum = window.SUMINISTROS_ESTATICOS;
+    var rawRegs = (j.registros || []).slice();
+    if (estSum && estSum.items) {
+      estSum.items.forEach(function (x) {
+        rawRegs.push(['E', 2026, '', x[0], 'Material escolar', x[1], x[2], '', x[3], '', 'Entregado', null, null, x[4], x[5], x[6]]);
+      });
+    }
+    var regs = rawRegs.map(function (r, k) {
       var o = { k: k, t: r[0], anio: r[1] || null, fecha: r[2] || '', inst: r[3], cat: r[4] || 'Sin categoría', det: r[5] || '',
         cant: Number(r[6]) || 0, prov: r[7] || '', fuente: r[8] || '', serv: r[9] || '', estado: r[10] || '', monto: r[11], fact: r[12],
         ref: r[13] ? [r[13], r[14], r[15]] : null };
       var i = inst.get(o.inst);
-      if (!i) { i = { id: o.inst, nombre: o.inst, completo: '', nivel: '', gestion: '', localidad: '', enBase: false, alias: [], aliasRef: {}, ref: null, E: 0, O: 0, A: 0, uE: 0, ultimo: '', ultimoAnio: 0 }; enriquecer(i); inst.set(o.inst, i); }
+      if (!i) { i = { id: o.inst, nombre: o.inst, completo: '', nivel: '', gestion: '', localidad: '', enBase: /^SUM\b/.test(o.fuente), alias: [], aliasRef: {}, ref: null, E: 0, O: 0, A: 0, uE: 0, ultimo: '', ultimoAnio: 0 }; enriquecer(i); inst.set(o.inst, i); }
       o.I = i;
       i[o.t]++;
       if (o.t === 'E') i.uE += o.cant;
@@ -63,7 +70,8 @@
       return o;
     });
     regs.sort(function (a, b) { return a.orden < b.orden ? 1 : a.orden > b.orden ? -1 : 0; });
-    Datos.regs = regs; Datos.inst = inst; Datos.avisos = j.avisos || []; Datos.hojas = j.hojas || {};
+    Datos.regs = regs; Datos.inst = inst; Datos.avisos = j.avisos || [];
+    Datos.hojas = Object.assign({}, (estSum && estSum.hojas) || {}, j.hojas || {});
     Datos.recPrueba = j.reclamosPrueba || null; Datos.recCache = new Map();
     Datos.pedPrueba = j.pedidosPrueba || null; Datos.pedCache = new Map();
     Datos.meta = { version: j.version, generado: j.generado, montos: !!j.montos, resumen: j.resumen, auto: !!j.auto };
