@@ -1,7 +1,7 @@
 // Ficha Escuelas · Estado del sistema (estado.html). Solo lee: archivos del sitio, versiones, Apps Script, datos y este dispositivo.
 (function () {
   'use strict';
-  var VERSION_ESTADO = '0.9.0';          // versión de la página con la que se armó esta revisión (las "marcas" son de esta versión)
+  var VERSION_ESTADO = '0.9.1';          // versión de la página con la que se armó esta revisión (las "marcas" son de esta versión)
   var C = window.CONFIG || {};
 
   /* Archivos que tiene que haber. "marcas": textos que solo están en la última versión (si falta alguno, el archivo quedó viejo). */
