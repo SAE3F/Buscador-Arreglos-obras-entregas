@@ -12,7 +12,7 @@
   U.ICONOS_CAT = {
     'Utensilios': '🥣', 'Equipamiento': '🍳', 'Equipos eléctricos': '🔌', 'Mobiliario': '🪑', 'Material escolar': '📚', 'Limpieza': '🧹', 'Agua': '💧',
     'Material deportivo': '⚽', 'Textiles y ornamentos': '🎌', 'Gas': '🔥', 'Electricidad': '⚡', 'Plomería': '🚰',
-    'Refrigeración': '❄️', 'Atmosférico': '🚛', 'Canaletas': '🌧️', 'Puesta en valor': '🏗️', 'Cubiertas': '🏠', 'Mantenimiento': '🔧',
+    'Refrigeración': '❄️', 'Atmosférico': '🚛', 'Canaletas': '🌧️', 'Alarmas': '🚨', 'Fumigación': '🧪', 'Puesta en valor': '🏗️', 'Cubiertas': '🏠', 'Mantenimiento': '🔧',
     'Pintura': '🎨', 'Entornos escolares': '🌳', 'Aulas': '🏫', 'Renovación integral': '🏛️', 'Renovacion integral': '🏛️',
     'Refacción integral': '🔨', 'Refaccion integral': '🔨', 'Desde cero': '🧱',
     'Sin tipo': '❔', 'Sin categoría': '❔', 'Sin rubro': '❔', 'Sin dato': '❔'
