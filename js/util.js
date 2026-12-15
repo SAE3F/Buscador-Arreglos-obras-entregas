@@ -10,7 +10,7 @@
   U.fechaLarga = function (iso) { if (!iso) return ''; var p = iso.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; };
   U.TIPOS = { E: { nombre: 'Entregas', uno: 'Entrega', icono: '📦' }, O: { nombre: 'Obras', uno: 'Obra', icono: '🏗️' }, A: { nombre: 'Arreglos', uno: 'Arreglo', icono: '🛠️' } };
   U.ICONOS_CAT = {
-    'Utensilios': '🥣', 'Equipamiento': '🍳', 'Equipos eléctricos': '🔌', 'Mobiliario': '🪑', 'Material escolar': '📚', 'Limpieza': '🧹',
+    'Utensilios': '🥣', 'Equipamiento': '🍳', 'Equipos eléctricos': '🔌', 'Mobiliario': '🪑', 'Material escolar': '📚', 'Limpieza': '🧹', 'Agua': '💧',
     'Material deportivo': '⚽', 'Textiles y ornamentos': '🎌', 'Gas': '🔥', 'Electricidad': '⚡', 'Plomería': '🚰',
     'Refrigeración': '❄️', 'Atmosférico': '🚛', 'Canaletas': '🌧️', 'Puesta en valor': '🏗️', 'Cubiertas': '🏠', 'Mantenimiento': '🔧',
     'Pintura': '🎨', 'Entornos escolares': '🌳', 'Aulas': '🏫', 'Renovación integral': '🏛️', 'Renovacion integral': '🏛️',

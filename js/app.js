@@ -1141,7 +1141,7 @@
       var its = Array.from(items.values()).sort(function (a, b) { return b.c - a.c || ordenEs(a.et, b.et); });
       var res = its.slice(0, 4).map(function (x) { return x.et + (x.c ? ' (' + n(x.c) + ')' : ''); }).join(' · ') + (its.length > 4 ? ' …' : '');
       var esSum = /^SUM\b/.test(p.fuente || '');
-      var mesLabel = esSum && p.fecha && p.cat === 'Limpieza' ? MESES_CORTOS[Number(p.fecha.slice(5, 7)) - 1] + ' ' + p.fecha.slice(0, 4) : '';
+      var mesLabel = esSum && p.fecha && (p.cat === 'Limpieza' || p.cat === 'Agua') ? MESES_CORTOS[Number(p.fecha.slice(5, 7)) - 1] + ' ' + p.fecha.slice(0, 4) : '';
       out.push({
         grupo: true, porAnio: true, mesLabel: mesLabel, key: (esSum ? 'SUM|' : 'UT|') + k, t: 'E', un: false, inst: p.inst, I: p.I, cat: p.cat,
         prov: provs.length <= 2 ? provs.join(', ') : provs[0] + ' (+' + (provs.length - 1) + ')',
@@ -1149,7 +1149,7 @@
         fecha: fechas.length ? fechas[fechas.length - 1] : '', desde: fechas.length ? fechas[0] : '',
         anio: p.anio, orden: p.orden,
         cant: l.reduce(function (s, r) { return s + r.cant; }, 0),
-        det: l.length + (esSum ? ' artículos' : ' entregas'), resumen: res, items: l, ref: p.ref, monto: null, fact: ''
+        det: l.length + (p.cat === 'Agua' ? ' entregas' : esSum ? ' artículos' : ' entregas'), resumen: res, items: l, ref: p.ref, monto: null, fact: ''
       });
     });
     return out;
