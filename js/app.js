@@ -7,7 +7,7 @@
 
   var S = {
     vista: 'buscador', inst: null,
-    ficha: fichaNueva('O'),
+    ficha: fichaNueva('TODO'),
     lista: { col: 'ultimo', dir: -1 },
     g: gNuevo('reg', 25),
     r: rNuevo(),
@@ -22,7 +22,7 @@
       periodo: '', desde: '', hasta: '', sinFecha: true, mes: '', inst: '', nivel: '', gestion: '', localidad: '', cantMin: '', agrupar: true };
   }
   function fichaNueva(tab) {
-    return { tab: tab || 'E', anio: '', mes: '', cat: '', prov: '', q: '', periodo: '', desde: '', hasta: '', orden: 'nuevo', sinFecha: true, escala: 'anio', anioMes: '' };
+    return { tab: tab || 'TODO', anio: '', mes: '', cat: '', prov: '', q: '', periodo: '', desde: '', hasta: '', orden: 'nuevo', sinFecha: true, escala: 'anio', anioMes: '' };
   }
   var MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
   var MESES_CORTOS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
@@ -232,8 +232,8 @@
   window.addEventListener('popstate', function () { leerUrl(); irA(S.vista, false); });
 
   function abrirFicha(id) {
-    S.inst = id; S.ficha = fichaNueva('O');
-    var i = Datos.inst.get(id); if (i && !i.O) S.ficha.tab = i.A ? 'A' : i.E ? 'E' : 'O';
+    S.inst = id; S.ficha = fichaNueva('TODO');
+    var i = Datos.inst.get(id);
     var cosa = $('#bCosa') && $('#bCosa').value.trim();
     if (cosa && i) {                 // vino de "Buscar por cosa": el detalle abre filtrado y en la pestaña donde más aparece
       var cu = { E: 0, O: 0, A: 0 }; (IDX.porInst.get(id) || []).forEach(function (r) { if (pasaCosa(r, cosa)) cu[r.t]++; });
