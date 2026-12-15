@@ -1141,7 +1141,7 @@
       var its = Array.from(items.values()).sort(function (a, b) { return b.c - a.c || ordenEs(a.et, b.et); });
       var res = its.slice(0, 4).map(function (x) { return x.et + (x.c ? ' (' + n(x.c) + ')' : ''); }).join(' · ') + (its.length > 4 ? ' …' : '');
       var esSum = /^SUM\b/.test(p.fuente || '');
-      var mesLabel = esSum && p.fecha ? MESES_CORTOS[Number(p.fecha.slice(5, 7)) - 1] + ' ' + p.fecha.slice(0, 4) : '';
+      var mesLabel = esSum && p.fecha && p.cat === 'Limpieza' ? MESES_CORTOS[Number(p.fecha.slice(5, 7)) - 1] + ' ' + p.fecha.slice(0, 4) : '';
       out.push({
         grupo: true, porAnio: true, mesLabel: mesLabel, key: (esSum ? 'SUM|' : 'UT|') + k, t: 'E', un: false, inst: p.inst, I: p.I, cat: p.cat,
         prov: provs.length <= 2 ? provs.join(', ') : provs[0] + ' (+' + (provs.length - 1) + ')',
@@ -1176,7 +1176,7 @@
   }
   function fechaGrupo(g) {            // 05–06/10/25 · 30/09–01/10/25 · 31/12/25–01/01/26
     if (g.mesLabel) return g.mesLabel;
-    if (g.porAnio) return g.anio ? String(g.anio) : 's/f';
+    if (g.porAnio && !g.fecha) return g.anio ? String(g.anio) : 's/f';
     if (g.desde === g.fecha) return U.fecha(g.fecha);
     var a = U.fecha(g.desde), b = U.fecha(g.fecha);
     if (a.slice(3) === b.slice(3)) return a.slice(0, 2) + '–' + b;
