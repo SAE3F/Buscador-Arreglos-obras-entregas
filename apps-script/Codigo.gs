@@ -11,7 +11,7 @@
  * (Implementar → Administrar implementaciones → editar → Nueva versión).
  */
 
-var VERSION_SCRIPT = '1.4.1';
+var VERSION_SCRIPT = '1.4.0';
 
 // ─────────────────────────────── Planillas ───────────────────────────────
 var PLANILLAS = {
@@ -47,7 +47,7 @@ var PEDIDOS_HOJAS = {
   otros:     { hoja: 'Reporte otros ',                 cod: 'PO' },
   placas:    { hoja: 'Placas aniversarios ',           cod: 'PL' },
   uniEst:    { hoja: 'UNIFICADO PBA - ESTATAL',        cod: 'PU' },
-  uniPriv:   { hoja: 'UNIFICADO PBA - DIEGEP (PRIVADAS) ', cod: 'PD' },
+  uniPriv:   { hoja: 'UNIFICADO PBA - DIEGEP (PRIVADA', cod: 'PD' },
   uniMun:    { hoja: 'MUNICIPALES',                    cod: 'PMU' }
 };
 var MAX_PEDIDOS = 50;
@@ -74,31 +74,7 @@ var ALIAS = {
   'EEA 1': 'ESTETICA',
   'EEA 01': 'ESTETICA',
   'JM ARDILLITAS TRAVIESAS': 'JM ARDILLITAS',
-  'EPI ESTRELLA DEL BELEN': 'EPI ESTRELLA DE BELEN',
-  // NUEVO 1.4.1 · privadas escritas distinto en Pedidos Desarrollo Educativo (solo las que son claramente la misma)
-  'NUESTRA SENORA DE LA MERCED': 'INSTITUTO NUESTRA SENORA DE LA MERCED',
-  'COLEGIO LA MERCED': 'INSTITUTO NUESTRA SENORA DE LA MERCED',
-  'LA MERCED SECUNDARIO': 'INSTITUTO NUESTRA SENORA DE LA MERCED',
-  'INSTITUTO SAN ANOTNIO DE PADUA': 'INSTITUTO SAN ANTONIO DE PADUA',
-  'INSTITUDO JOSE JUAN BIEDMA': 'INSTITUTO JOSE JUAN BIEDMA',
-  'JOSE JUAN BIEDMA': 'INSTITUTO JOSE JUAN BIEDMA',
-  'COLEGIO NINO JESUS': 'INSTITUTO NINO JESUS',
-  'NINO JESUS': 'INSTITUTO NINO JESUS',
-  'SECUNDARIA SAN JOSE OBRERO': 'INSTITUTO SAN JOSE OBRERO',
-  'MOLISANO': 'INSTITUTO MOLISANO MONFORTE',
-  'MOLISANO FORTE': 'INSTITUTO MOLISANO MONFORTE',
-  'INST CARDOSO': 'INSTITUTO CARDOSO',
-  'ICEA': 'INSTITUTO CRISTIANO EVANGELICO ARGENTINO',
-  'INSTITUTO CRISTIANO EVANGELICO ARGENTINO (ICEA)': 'INSTITUTO CRISTIANO EVANGELICO ARGENTINO',
-  'ECEBA': 'ESC. CRISTIANA EVANGELICA BAUTISTA ARGENTINA (E.C.E.B.A.)',
-  'ECEBA PRIMARIA': 'ESC. CRISTIANA EVANGELICA BAUTISTA ARGENTINA (E.C.E.B.A.)',
-  'ECEBA SECUNDARIA': 'ESC. CRISTIANA EVANGELICA BAUTISTA ARGENTINA (E.C.E.B.A.)',
-  'JARDIN MI ARCOIRIS': 'JI MI ARCO IRIS',
-  'LOS PASTORCITOS DE FATIMA': 'JI PASTORCITOS DE FATIMA',
-  'JI SAN FRANCISCO JAVIER': 'JI FRANCISCO JAVIER',
-  'JARDIN DE INFANTES EL PINITO': 'JI EL PINITO',
-  'JI HERMANO SOL': 'JI HERMANO SOL-HERMANA LUNA',
-  'EE SIEMBRA JI CASA DE SOL': 'EE SIEMBRA'
+  'EPI ESTRELLA DEL BELEN': 'EPI ESTRELLA DE BELEN'
 };
 
 // FACTURACION UNIDADES: qué hacer con cada servicio (se compara el principio del nombre).
@@ -189,12 +165,12 @@ function leerHojas_() {
     var ssd = SpreadsheetApp.openById(PLANILLAS.desarrollo);
     var nomD = ssd.getName();
     Object.keys(PEDIDOS_HOJAS).forEach(function (k) {
-      var ph = PEDIDOS_HOJAS[k], shd = hojaPedidos_(ssd, ph.hoja);
+      var ph = PEDIDOS_HOJAS[k], shd = ssd.getSheetByName(ph.hoja);
       if (shd) out.meta[ph.cod] = { id: PLANILLAS.desarrollo, gid: shd.getSheetId(), hoja: ph.hoja, planilla: nomD };
     });
     var shDir = ssd.getSheetByName('Direcciones');
     var shBase = ssd.getSheetByName('Lista base');
-    var shPriv = hojaPedidos_(ssd, PEDIDOS_HOJAS.uniPriv.hoja);
+    var shPriv = ssd.getSheetByName('UNIFICADO PBA - DIEGEP (PRIVADA');
     out.desDirecciones = shDir ? shDir.getDataRange().getValues() : null;
     out.desBase = shBase ? shBase.getDataRange().getValues() : null;
     out.desPriv = shPriv ? shPriv.getDataRange().getValues() : null;
@@ -586,21 +562,6 @@ function esEntidadNoEscolar_(v) {
   return false;
 }
 
-/** NUEVO 1.4.1 · Busca la hoja por nombre exacto y, si no está, sin mirar mayúsculas, acentos ni espacios de más. */
-function hojaPedidos_(ss, nombre) {
-  var sh = ss.getSheetByName(nombre);
-  if (sh) return sh;
-  var k = clave_(nombre), todas = ss.getSheets();
-  for (var i = 0; i < todas.length; i++) if (clave_(todas[i].getName()) === k) return todas[i];
-  return null;
-}
-
-/** NUEVO 1.4.1 · En algunas filas de DIEGEP el nombre está en NIVEL y el nivel en INSTITUCIÓN: se dan vuelta. */
-function instNivel_(inst, nivel) {
-  var esNivel = /^(INICIAL|PRIMARIO|SECUNDARIO|OTROS|EDUCACION SUPERIOR)$/;
-  return esNivel.test(clave_(inst)) && txt_(nivel) && !esNivel.test(clave_(nivel)) ? [nivel, inst] : [inst, nivel];
-}
-
 function cargarDesarrolloInst_(h, ctx) {
   var dirMap = {};
   if (h.desDirecciones && h.desDirecciones.length > 1) {
@@ -640,9 +601,7 @@ function cargarDesarrolloInst_(h, ctx) {
     var CP = { niv: cols_(cp, ['NIVEL'], 1), inst: cols_(cp, ['INSTITUCION', 'INSTITUCIÓN'], 2), dir: cols_(cp, ['DIRECCION', 'DIRECCIÓN'], 3), loc: cols_(cp, ['LOCALIDAD'], 4) };
     for (var fp = 3; fp < h.desPriv.length; fp++) {
       var rp = h.desPriv[fp];
-      var par = instNivel_(rp[CP.inst], rp[CP.niv]);
-      if (clave_(par[1]) === 'OTROS') continue;              // CAMBIO 1.4.1: no es una escuela (SADE, Defensa Civil…)
-      agregarPrivada(par[0], par[1], rp[CP.loc], rp[CP.dir]);
+      agregarPrivada(rp[CP.inst], rp[CP.niv], rp[CP.loc], rp[CP.dir]);
     }
   }
 }
@@ -658,7 +617,7 @@ function pedidosDe_(nombre, rehacer) {
   var ssd = SpreadsheetApp.openById(PLANILLAS.desarrollo);
   var tablas = {};
   Object.keys(PEDIDOS_HOJAS).forEach(function (k) {
-    var sh = hojaPedidos_(ssd, PEDIDOS_HOJAS[k].hoja);
+    var sh = ssd.getSheetByName(PEDIDOS_HOJAS[k].hoja);
     tablas[k] = sh ? sh.getDataRange().getValues() : null;
   });
   var porInst = construirPedidos(tablas, Session.getScriptTimeZone());
@@ -714,20 +673,11 @@ function construirPedidos(tablas, zona) {
     }
     return false;
   }
-  function mismoDia(id, cat, f) {
-    var catN = clave_(cat);
-    return !!f && (vistos[id] || []).some(function (v) { return v.f === f && (v.cat === catN || (catN === 'EVENTOS' && v.cat === 'EMAC / PARAMOUNT')); });
-  }
   function leerTabla(t, fn) {
     if (!t || t.length < 2) return;
     var hIdx = filaCab(t, ['INSTITUCIÓN', 'INSTITUCION', 'NOMBRE DE LA INSTITUCION', 'ESCUELA']);
     if (hIdx < 0) return;
-    // CAMBIO 1.4.1: debajo de algunos reportes hay tablas auxiliares (cupo de sonido, fechas 2025…): se lee solo la principal
-    var ci = cols_(t[hIdx], ['INSTITUCIÓN', 'NOMBRE DE LA INSTITUCION'], -1), fin = t.length;
-    for (var r = hIdx + 1; ci >= 0 && r < t.length; r++) {
-      if (/^(INSTITUCION|INTITUCION|ESCUELA)(ES|S)?$/.test(clave_(t[r][ci]))) { fin = r; break; }
-    }
-    fn(t[hIdx], hIdx, t.slice(0, fin));
+    fn(t[hIdx], hIdx, t);
   }
   // 1. Reporte Micros
   leerTabla(tablas.micros, function (c, hIdx, t) {
@@ -748,7 +698,6 @@ function construirPedidos(tablas, zona) {
     for (var f = hIdx + 1; f < t.length; f++) {
       var r = t[f]; if (!txt_(r[C.inst])) continue;
       var ex = [txt_(r[C.hor]) !== '-' ? txt_(r[C.hor]) : '', txt_(r[C.acc])].filter(Boolean).join(' · ');
-      if (!txt_(r[C.fSol]) && !txt_(r[C.fServ]) && !txt_(r[C.est])) continue;   // CAMBIO 1.4.1: cupo de proveedores (Funes, Valinotti), no es un pedido
       agregar(r[C.inst], fecha_(r[C.fSol], zona), 'Eventos', r[C.est], txt_(r[C.tipo]) || 'Evento', txt_(r[C.mot]), fecha_(r[C.fServ], zona), ex, 'PE', f + 1);
     }
   });
@@ -820,16 +769,14 @@ function construirPedidos(tablas, zona) {
   var CAT_UNI = { 'AMBIENTE': 'Ambiente', 'CEDEM': 'CEDEM', 'EVENTOS': 'Eventos', 'MICROS': 'Micros' };
   [['uniEst', 'PU'], ['uniPriv', 'PD'], ['uniMun', 'PMU']].forEach(function (u) {
     leerTabla(tablas[u[0]], function (c, hIdx, t) {
-      var C = { inst: cols_(c, ['INSTITUCIÓN', 'INSTITUCION'], 1), niv: cols_(c, ['NIVEL'], -1), fSol: cols_(c, ['FECHA DE SOLICITUD'], 6), fRes: cols_(c, ['FECHA RESOLUCIÓN'], 8),
-        sec: cols_(c, ['SECRETARÍA'], 9), cat: cols_(c, ['CATEGORIA'], 10), est: cols_(c, ['ESTADO'], 11), obs: cols_(c, ['OBSERVACIONES'], 12), fEv: cols_(c, ['FECHA EVENTO'], 17), fUso: cols_(c, ['FECHA DE USO'], -1) };
+      var C = { inst: cols_(c, ['INSTITUCIÓN', 'INSTITUCION'], 1), fSol: cols_(c, ['FECHA DE SOLICITUD'], 6), fRes: cols_(c, ['FECHA RESOLUCIÓN'], 8),
+        sec: cols_(c, ['SECRETARÍA'], 9), cat: cols_(c, ['CATEGORIA'], 10), est: cols_(c, ['ESTADO'], 11), obs: cols_(c, ['OBSERVACIONES'], 12), fEv: cols_(c, ['FECHA EVENTO'], 17) };
       for (var f = hIdx + 1; f < t.length; f++) {
-        var r = t[f], nom = txt_(C.niv >= 0 ? instNivel_(r[C.inst], r[C.niv])[0] : r[C.inst]);
+        var r = t[f], nom = txt_(r[C.inst]);
         if (!nom || esEntidadNoEscolar_(nom)) continue;
         var id = idInst_(nom), fSol = fecha_(r[C.fSol], zona), fEv = C.fEv >= 0 ? fecha_(r[C.fEv], zona) : '';
         var catRaw = clave_(r[C.cat]), cat = CAT_UNI[catRaw] || (catRaw ? titulo_(r[C.cat]) : 'Otros');
         if (yaVisto(id, cat, fSol, fEv)) continue;
-        // CAMBIO 1.4.1: en privadas, tampoco repetir si ya está en un Reporte con el mismo día de uso (los actos en Paramount van como EVENTOS)
-        if (u[0] === 'uniPriv' && mismoDia(id, cat, cat === 'CEDEM' && C.fUso >= 0 ? fecha_(r[C.fUso], zona) : fEv)) continue;
         var det = [txt_(r[C.sec]) ? 'Área: ' + titulo_(r[C.sec]) : '', txt_(r[C.obs])].filter(Boolean).join(' · ');
         agregar(nom, fSol, cat, r[C.est], 'Pedido ' + cat.toLowerCase(), det, fEv, '', u[1], f + 1);
       }
