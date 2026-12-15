@@ -47,10 +47,16 @@
       inst.set(i.id, i);
     });
     var estSum = window.SUMINISTROS_ESTATICOS;
+    var estLimp = window.SUMINISTROS_LIMPIEZA;
     var rawRegs = (j.registros || []).slice();
     if (estSum && estSum.items) {
       estSum.items.forEach(function (x) {
         rawRegs.push(['E', 2026, '', x[0], 'Material escolar', x[1], x[2], '', x[3], '', 'Entregado', null, null, x[4], x[5], x[6]]);
+      });
+    }
+    if (estLimp && estLimp.items) {
+      estLimp.items.forEach(function (x) {
+        rawRegs.push(['E', 2026, x[1], x[0], 'Limpieza', x[2], x[3], '', x[4], '', 'Entregado', null, null, x[5], x[6], x[7]]);
       });
     }
     var regs = rawRegs.map(function (r, k) {
@@ -71,7 +77,7 @@
     });
     regs.sort(function (a, b) { return a.orden < b.orden ? 1 : a.orden > b.orden ? -1 : 0; });
     Datos.regs = regs; Datos.inst = inst; Datos.avisos = j.avisos || [];
-    Datos.hojas = Object.assign({}, (estSum && estSum.hojas) || {}, j.hojas || {});
+    Datos.hojas = Object.assign({}, (estSum && estSum.hojas) || {}, (estLimp && estLimp.hojas) || {}, j.hojas || {});
     Datos.recPrueba = j.reclamosPrueba || null; Datos.recCache = new Map();
     Datos.pedPrueba = j.pedidosPrueba || null; Datos.pedCache = new Map();
     Datos.meta = { version: j.version, generado: j.generado, montos: !!j.montos, resumen: j.resumen, auto: !!j.auto };
