@@ -1119,8 +1119,10 @@
   function agruparUtensilios(rs) {
     var aparte = [], porAnio = new Map();
     rs.forEach(function (r) {
-      if (r.t !== 'E' || U.norm(r.cat) !== 'utensilios') { aparte.push(r); return; }
-      var k = (r.inst || '') + '|' + (r.anio || 'sf');
+      var esUt = r.t === 'E' && U.norm(r.cat) === 'utensilios';
+      var esSum = r.t === 'E' && /^SUM\b/.test(r.fuente || '');
+      if (!esUt && !esSum) { aparte.push(r); return; }
+      var k = (r.inst || '') + '|' + (r.anio || 'sf') + (esSum ? '|' + r.fuente : '');
       var l = porAnio.get(k); if (!l) porAnio.set(k, l = []); l.push(r);
     });
     var out = aparte.slice();
@@ -1137,14 +1139,15 @@
       });
       var its = Array.from(items.values()).sort(function (a, b) { return b.c - a.c || ordenEs(a.et, b.et); });
       var res = its.slice(0, 4).map(function (x) { return x.et + (x.c ? ' (' + n(x.c) + ')' : ''); }).join(' · ') + (its.length > 4 ? ' …' : '');
+      var esSum = /^SUM\b/.test(p.fuente || '');
       out.push({
-        grupo: true, porAnio: true, key: 'UT|' + k, t: 'E', un: false, inst: p.inst, I: p.I, cat: p.cat,
+        grupo: true, porAnio: true, key: (esSum ? 'SUM|' : 'UT|') + k, t: 'E', un: false, inst: p.inst, I: p.I, cat: p.cat,
         prov: provs.length <= 2 ? provs.join(', ') : provs[0] + ' (+' + (provs.length - 1) + ')',
         fuente: fuentes.length <= 2 ? fuentes.join(', ') : 'Varias',
         fecha: fechas.length ? fechas[fechas.length - 1] : '', desde: fechas.length ? fechas[0] : '',
         anio: p.anio, orden: p.orden,
         cant: l.reduce(function (s, r) { return s + r.cant; }, 0),
-        det: l.length + ' entregas', resumen: res, items: l, ref: p.ref, monto: null, fact: ''
+        det: l.length + (esSum ? ' artículos' : ' entregas'), resumen: res, items: l, ref: p.ref, monto: null, fact: ''
       });
     });
     return out;

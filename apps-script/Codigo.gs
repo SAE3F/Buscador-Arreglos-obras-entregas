@@ -11,14 +11,15 @@
  * (Implementar → Administrar implementaciones → editar → Nueva versión).
  */
 
-var VERSION_SCRIPT = '1.4.0';
+var VERSION_SCRIPT = '1.5.0';
 
 // ─────────────────────────────── Planillas ───────────────────────────────
 var PLANILLAS = {
   baseDatos:   '1HHI99Y8T2MAII1cFBRV8sJ1rhSOwoel42qt_KeDAFuw', // BASE DE DATOS
   tablero:     '1P57PeQ8WeLJbEovcGNKsT-4K_2AmCXpWF1W-MrwYShQ', // SAE | Tablero Gestión
   facturacion: '1mku6iQQSy2Vjfa51QhXJ_WUMphHIlT3yYvMdB3baiIc', // Facturación SAE 2026
-  desarrollo:  '1ib2y4tASwI0NTUQSyH9bK0lsdY-UHvK0XpFx4ctGukE'  // Pedidos Desarrollo Educativo | 2026
+  desarrollo:  '1ib2y4tASwI0NTUQSyH9bK0lsdY-UHvK0XpFx4ctGukE', // Pedidos Desarrollo Educativo | 2026
+  suministros: '1eMMZxRP6KbX1M0x9H9BhAmrk6tTskGVsby4oJBV-6E4'  // 2026 - SUMINISTROS
 };
 
 // cod: código corto que viaja en cada registro para poder abrir la planilla justo en esa celda
@@ -29,6 +30,11 @@ var HOJAS = {
   historico:        { planilla: 'tablero',     hoja: 'HISTORICOENTREGAS',     cod: 'HI' },
   items:            { planilla: 'facturacion', hoja: 'FACTURACION ITEMS',     cod: 'IT' },
   unidades:         { planilla: 'facturacion', hoja: 'FACTURACION UNIDADES',  cod: 'UN' }
+};
+
+var SUMINISTROS_HOJAS = {
+  libreria1: { hoja: '45 - LIBRERIA',    cod: 'L1', fuente: 'SUM 45/26 - LIBRERIA' },
+  libreria2: { hoja: '492 - LIBRERIA 2', cod: 'L2', fuente: 'SUM 492/26 - LIBRERIA 2' }
 };
 
 // Reclamos (SAE | Tablero Gestión → Reclamos). SOLO LECTURA. No viajan con el resto: la página los pide por escuela
@@ -74,7 +80,23 @@ var ALIAS = {
   'EEA 1': 'ESTETICA',
   'EEA 01': 'ESTETICA',
   'JM ARDILLITAS TRAVIESAS': 'JM ARDILLITAS',
-  'EPI ESTRELLA DEL BELEN': 'EPI ESTRELLA DE BELEN'
+  'EPI ESTRELLA DEL BELEN': 'EPI ESTRELLA DE BELEN',
+  'ALADINO': 'JM ALADINO', 'ANTEOJITO': 'JM ANTEOJITO', 'ARDILLITAS': 'JM ARDILLITAS',
+  'ARDILLITAS TRAVIESAS': 'JM ARDILLITAS', 'ARENALES': 'JM ARENALES', 'BAMBI': 'JM BAMBI',
+  'BICHITO DE LUZ': 'JM BICHITO DE LUZ', 'CAMINITO': 'JM CAMINITO', 'CEBOLLITAS': 'JM CEBOLLITAS',
+  'DESPERTAR': 'JM DESPERTAR', 'DUMBO': 'JM DUMBO', 'EL GAUCHITO': 'JM EL GAUCHITO',
+  'EL LIBERTADOR': 'JM EL LIBERTADOR', 'EVITA': 'JM EVITA', 'HORMIGUITA VIAJERA': 'JM HORMIGUITA VIAJERA',
+  'HORMIGUITA V.': 'JM HORMIGUITA VIAJERA', 'JILGUERILLO': 'JM JILGUERILLO',
+  'JOSE HERNANDEZ': 'JM JOSE HERNANDEZ', 'J. HERNANDEZ': 'JM JOSE HERNANDEZ',
+  'JOSE MANUEL ESTRADA': 'JM JOSE MANUEL ESTRADA', 'J M. ESTRADA': 'JM JOSE MANUEL ESTRADA',
+  'LA RONDA': 'JM LA RONDA', 'LEONCITO': 'JM LEONCITO', 'MISIA PEPA': 'JM MISIA PEPA',
+  'NUBECITA': 'JM NUBECITA', 'OSITO MIMOSO': 'JM OSITO MIMOSO', 'PEPINO 88': 'JM PEPINO 88',
+  'PIETRO TESTA': 'JM PIETRO TESTA', 'QUINQUELA MARTIN': 'JM QUINQUELA MARTIN',
+  'QUINQUELA M': 'JM QUINQUELA MARTIN', 'REMEDIOS DE ESCALADA': 'JM REMEDIOS DE ESCALADA',
+  'R.DE ESCALADA': 'JM REMEDIOS DE ESCALADA', 'TERNURITAS': 'JM TERNURITAS',
+  'UDI MM': 'UDI MI MAMITA', 'UDI MNE': 'UDI MI NUEVA ESPERANZA', 'UDI MR': 'UDI MI REFUGIO',
+  'ENVION EJERCITO DE LOS ANDES': 'ENVION EJERCITO',
+  'CENTRO ESPERANZA': 'CENTRO EDUCATIVO ESPERANZA'
 };
 
 // FACTURACION UNIDADES: qué hacer con cada servicio (se compara el principio del nombre).
@@ -174,6 +196,15 @@ function leerHojas_() {
     out.desDirecciones = shDir ? shDir.getDataRange().getValues() : null;
     out.desBase = shBase ? shBase.getDataRange().getValues() : null;
     out.desPriv = shPriv ? shPriv.getDataRange().getValues() : null;
+  } catch (e) {}
+  try {
+    var sss = SpreadsheetApp.openById(PLANILLAS.suministros);
+    var nomS = sss.getName();
+    Object.keys(SUMINISTROS_HOJAS).forEach(function (k) {
+      var shInfo = SUMINISTROS_HOJAS[k], shs = sss.getSheetByName(shInfo.hoja);
+      out[k] = shs ? shs.getDataRange().getValues() : null;
+      out.meta[shInfo.cod] = { id: PLANILLAS.suministros, gid: shs ? shs.getSheetId() : null, hoja: shInfo.hoja, planilla: nomS };
+    });
   } catch (e) {}
   out.zona = Session.getScriptTimeZone() || 'America/Argentina/Buenos_Aires';
   return out;
@@ -280,6 +311,10 @@ function construirDatos(h) {
     if (h[x[0]]) x[2](h[x[0]], ctx); else aviso_(ctx, 'hoja', 0, 0, 'No se pudo leer la hoja');
   });
   cargarDesarrolloInst_(h, ctx);
+  Object.keys(SUMINISTROS_HOJAS).forEach(function (k) {
+    var info = SUMINISTROS_HOJAS[k];
+    if (h[k]) { ctx.h = info.cod; leerMatrizLibreria_(h[k], ctx, info.fuente); }
+  });
 
   // Instituciones con movimientos (más las de la base aunque no tengan nada, para poder buscarlas)
   var lista = Object.keys(ctx.inst).map(function (id) {
@@ -551,6 +586,54 @@ function leerObras_(t, ctx) {
     var det = resto.join(' · ');
     if (det && det === det.toUpperCase()) det = titulo_(det);
     reg_(ctx, ['O', anio, '', id, tipo, det || tipo, num_(row[C.cant]) || 1, '', 'OBRAS-INFRAESTRUCTURA', '', 'Realizada'], f + 1, C.det + 1);
+  }
+}
+
+// ── SUMINISTROS: matrices de Librería (45 - LIBRERIA / 492 - LIBRERIA 2)
+var EPIS_ORDEN = ['EPI CASERITOS', 'EPI ESTRELLA DE BELEN', 'EPI MI CASITA'];
+var ADMIN_COLS_LIB = {
+  'SECRETARIA': 1, 'DESARROLLO EDUCATIVO': 1, 'DIRECCION NINEZ': 1, 'NINEZ HOGAR': 1,
+  'APOYOS ESCOLARES': 1, 'CULTURA': 1, 'DEPORTE': 1
+};
+function leerMatrizLibreria_(t, ctx, fuente) {
+  if (!t || t.length < 2) return;
+  var hIdx = -1;
+  for (var r = 0; r < Math.min(5, t.length); r++) {
+    var rk = t[r].map(clave_);
+    if (rk.indexOf('DETALLE') >= 0 && (rk.indexOf('RENGLON') >= 0 || rk.indexOf('UNIDAD DE MEDIDA') >= 0)) { hIdx = r; break; }
+  }
+  if (hIdx < 0) return;
+  var cab = t[hIdx];
+  var colRen = cols_(cab, ['RENGLON'], 0);
+  var colUni = cols_(cab, ['UNIDAD DE MEDIDA'], 1);
+  var colDet = cols_(cab, ['DETALLE'], 2);
+  var escCols = [], epiIdx = 0;
+  for (var j = colDet + 1; j < cab.length; j++) {
+    var k = clave_(cab[j]);
+    if (!k) continue;
+    if (k.indexOf('CANT TOTAL') === 0 || k.indexOf('PRECIO') === 0 || k.indexOf('MONTO') === 0) break;
+    if (ADMIN_COLS_LIB[k]) continue;
+    var nomInst = k === 'EPI' ? (EPIS_ORDEN[epiIdx++] || '') : txt_(cab[j]);
+    if (nomInst) escCols.push({ col: j, nom: nomInst });
+  }
+  var maxRen = 0;
+  for (var f = hIdx + 1; f < t.length; f++) {
+    var row = t[f];
+    var renTxt = clave_(row[colRen]), det = txt_(row[colDet]);
+    if (renTxt === 'RENGLON' || clave_(det) === 'DETALLE') break;
+    var renNum = num_(row[colRen]);
+    if (renNum === 1 && maxRen > 5) break;
+    if (renNum && renNum > maxRen) maxRen = renNum;
+    if (!det) continue;
+    var uni = txt_(row[colUni]);
+    var detFull = uni && !/^unidad$/i.test(uni) ? det + ' (' + uni.toLowerCase() + ')' : det;
+    for (var c = 0; c < escCols.length; c++) {
+      var cant = num_(row[escCols[c].col]);
+      if (!cant || cant <= 0) continue;
+      var id = inst_(ctx, escCols[c].nom, hIdx + 1, escCols[c].col + 1);
+      if (!id) continue;
+      reg_(ctx, ['E', 2026, '', id, 'Material escolar', detFull, cant, '', fuente, '', 'Entregado'], f + 1, escCols[c].col + 1);
+    }
   }
 }
 
