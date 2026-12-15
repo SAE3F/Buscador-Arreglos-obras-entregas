@@ -1176,7 +1176,7 @@
   }
   function fechaGrupo(g) {            // 05–06/10/25 · 30/09–01/10/25 · 31/12/25–01/01/26
     if (g.mesLabel) return g.mesLabel;
-    if (g.porAnio && !g.fecha) return g.anio ? String(g.anio) : 's/f';
+    if (g.porAnio && ((g.key && g.key.indexOf('UT|') === 0) || !g.fecha)) return g.anio ? String(g.anio) : 's/f';
     if (g.desde === g.fecha) return U.fecha(g.fecha);
     var a = U.fecha(g.desde), b = U.fecha(g.fecha);
     if (a.slice(3) === b.slice(3)) return a.slice(0, 2) + '–' + b;
