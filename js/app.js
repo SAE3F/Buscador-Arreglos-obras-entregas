@@ -225,7 +225,7 @@
   }
   function leerUrl() {
     var p = new URLSearchParams(location.search);
-    var v = p.get('vista'); if (['buscador', 'general', 'registros', 'calidad'].indexOf(v) >= 0) S.vista = v;
+    var v = p.get('vista'); if (['buscador', 'general', 'registros', 'visitas', 'calidad'].indexOf(v) >= 0) S.vista = v;
     S.inst = p.get('inst') || null;
     if (p.get('app') === '1') { S.vista = 'buscador'; S.inst = null; }   // la app instalada (celular o compu) siempre abre en el Buscador
   }
@@ -253,6 +253,7 @@
     if (S.vista === 'buscador') { pintarFicha(); pintarLista(); }
     if (S.vista === 'general') pintarGeneral();
     if (S.vista === 'registros') pintarRegistros();
+    if (S.vista === 'visitas') Visitas.pintarVista();
     if (S.vista === 'calidad') pintarCalidad();
     $('#pie').innerHTML = 'Ficha Escuelas · Tres de Febrero · Entregas, obras y arreglos · versión ' + esc(CONFIG.VERSION_PAGINA) +
       (Datos.meta ? ' · script ' + esc(Datos.meta.version) : '') + ' · <a href="estado.html">🩺 Estado del sistema</a>';
@@ -435,6 +436,7 @@
       '<h2>🏫 ' + esc(i.id) + '</h2><div class="completo">' + esc(i.completo || (i.enBase ? '' : 'No está en la hoja ESTABLECIMIENTOS')) + '</div>' +
       '<div class="etiquetas">' + etiq + '</div>' + alias + '</div>' +
       '<div class="ficha-acciones no-print"><button class="btn btn-primary btn-sm" id="fVisita">📄 Ficha para visita</button>' +
+      '<button type="button" class="btn btn-primary btn-sm" data-visita-nueva="' + esc(i.id) + '">➕ Cargar reclamo</button>' +
       '<a class="btn btn-secondary btn-sm" href="' + esc(urlComoLlegar(i)) + '" target="_blank" rel="noopener" title="Ruta en Google Maps desde la Municipalidad (Alberdi 4840, Caseros)">🧭 Cómo llegar</a>' +
       '<a class="btn btn-secondary btn-sm solo-pc" href="' + esc(urlMapa(i)) + '" target="_blank" rel="noopener" title="Abrir el mapa de SAE Gestión en esta escuela">🗺️ Ver en el mapa</a>' +
       menuPlanillas(i, regs) + '<button class="btn btn-secondary btn-sm" id="fLink">🔗 Copiar link</button><button class="btn btn-secondary btn-sm solo-pc" id="fExcel">⬇️ Excel</button>' +
@@ -476,6 +478,8 @@
       '> Incluir registros sin fecha exacta (solo año)</label><button type="button" class="btn btn-secondary btn-sm" id="fLimpiar">✖ Limpiar filtros</button></div></div>' +
       '<div class="tabla-caja alto-max" id="fTabla"></div></div></article>';
 
+    html += Visitas.htmlFicha(i);
+
     html += '<article class="card" id="fPedidos"><div class="card-header"><div><h2>🏛️ Desarrollo Educativo</h2><p class="card-subtitle" id="fPedSub">Cargando…</p></div>' +
       '<div class="fila"><select id="fPedCat" aria-label="Filtrar pedidos por categoría" style="display:none"></select></div></div>' +
       '<div class="card-body"><div id="fPedLista"><div class="esqueleto" style="height:60px"></div></div></div></article>';
@@ -510,6 +514,7 @@
     barraFicha(i, regs);
     $('#fRecN').onclick = function (ev) { var b = ev.target.closest('[data-n]'); if (!b) return; try { localStorage.setItem('sae-reclamos-n', b.dataset.n); } catch (e) {}
       $$('#fRecN button').forEach(function (x) { x.setAttribute('aria-selected', String(x === b)); }); pintarReclamos(i); };
+    Visitas.pintarFicha(i);
     pintarPedidos(i);
     pintarReclamos(i);
     $$('#fTabs button').forEach(function (b) { b.onclick = function () { S.ficha.tab = b.dataset.t; S.ficha.cat = ''; $$('#fTabs button').forEach(function (x) { x.setAttribute('aria-selected', String(x === b)); }); pintarTablaFicha(regs); }; });
@@ -1713,6 +1718,7 @@
   // ───────────────────────── eventos
   function iniciar() {
     leerUrl();
+    Visitas.iniciar(S);        // si se volvió del Portal para confirmar el acceso, retoma donde estaba
     restaurarFiltrosR();
     aplicarFiltrosUrl();
     $$('#nav button').forEach(function (b) { b.onclick = function () { irA(b.dataset.vista, true); }; });
@@ -1827,7 +1833,7 @@
     });
 
     // Encabezado
-    $('#btnActualizar').onclick = function () { Datos.cargar(true); };
+    $('#btnActualizar').onclick = function () { Visitas.refrescar(); Datos.cargar(true); };
     prepararApp();
     var bm = $('#btnModo'), h = document.documentElement;
     function pintarModo() { var o = h.classList.contains('dark'); bm.textContent = o ? '☀️' : '🌙'; bm.setAttribute('aria-label', o ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'); }
@@ -1863,6 +1869,7 @@
     b.innerHTML = '<button type="button" data-b="volver">←<span>Volver</span></button>' +
       '<a href="' + esc(urlComoLlegar(i)) + '" target="_blank" rel="noopener">🧭<span>Cómo llegar</span></a>' +
       '<button type="button" data-b="visita" class="principal">📄<span>Ficha / PDF</span></button>' +
+      '<button type="button" data-visita-nueva="' + esc(i.id) + '">📝<span>Reclamo</span></button>' +
       '<button type="button" data-b="link">🔗<span>Link</span></button>';
     b.hidden = false; document.body.classList.add('con-ficha');
     b.onclick = function (e) {

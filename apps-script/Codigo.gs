@@ -1,17 +1,19 @@
 /**
- * SAE Entregas · Apps Script de SOLO LECTURA
+ * SAE Entregas · Apps Script
  * Municipalidad de Tres de Febrero · equipo SAE
  *
  * Qué hace: abre las 3 planillas, junta entregas, obras y arreglos de cada institución,
  * corrige los nombres que vienen escritos distinto y devuelve todo en JSON para la página.
- * NO escribe, NO borra y NO modifica ninguna planilla.
+ * Las planillas del equipo son de SOLO LECTURA: no escribe, no borra y no modifica ninguna.
+ * Lo único que escribe (desde 1.5.0) es su propia planilla "Ficha Escuelas | Reclamos de visitas",
+ * que se crea una sola vez con la función prepararReclamosVisitas.
  *
  * Cómo se publica (una sola vez): ver apps-script/PUBLICAR.md
  * Si cambiás este archivo: subí VERSION_SCRIPT y volvé a publicar
  * (Implementar → Administrar implementaciones → editar → Nueva versión).
  */
 
-var VERSION_SCRIPT = '1.4.0';
+var VERSION_SCRIPT = '1.5.0';
 
 // ─────────────────────────────── Planillas ───────────────────────────────
 var PLANILLAS = {
@@ -793,5 +795,177 @@ function construirPedidos(tablas, zona) {
   return out;
 }
 
+// ─────────────────────────────── Reclamos de visitas (desde 1.5.0) ───────────────────────────────
+// Se cargan desde la página y se guardan en una planilla propia. Para cargar y para leer hay que haber entrado por el
+// Portal Educación 3F: la página manda el ticket del Portal (dura 5 minutos), acá se verifica con el Portal y se entrega
+// una clave firmada que dura 12 horas. El secreto de la firma queda en las propiedades del script, nunca en la página.
+var VISITAS = { nombre: 'Ficha Escuelas | Reclamos de visitas', hoja: 'Reclamos' };
+var VISITAS_COLS = ['ID', 'Fecha y hora', 'Institución', 'Área', 'Categoría de reclamo', 'Tipo de reclamo', 'Descripción del problema',
+  'Prioridad / Gravedad', 'Nombre del relevador', 'Contacto de la institución', 'Cargado por (cuenta del Portal)'];
+var PORTAL_VERIFICAR = 'https://portaleducacion-3f.vercel.app/api/sso-verify';
+var PORTAL_APP_ID = 'ficha-escuelas';
+var HORAS_CLAVE = 12;
+var MAX_VISITAS = 3000;
+
+// Las mismas opciones están en js/visitas.js (OPCIONES). Si se cambia una, cambiar las dos. "Otro" vale en todas las categorías.
+var VISITAS_AREAS = ['S.A.E', 'Infraestructura', 'Primera Infancia', 'Desarrollo Educativo'];
+var VISITAS_PRIORIDADES = ['Baja', 'Media', 'Alta', 'Crítica'];
+var VISITAS_CATEGORIAS = {
+  'Mantenimiento': ['Refrigeración', 'Gas', 'Plomería', 'Atmosférico', 'Electricidad', 'Mantenimiento edilicio'],
+  'Ambiente': ['Poda', 'Corte de pasto', 'Basura', 'Escombros / materiales de obra'],
+  'Seguridad': ['Patrullaje', 'Denuncia', 'Corte de calle', 'Uso espacio público'],
+  'Salud': ['Derivación de turnos'],
+  'S.A.E': ['Reclamos de alimentos', 'Pedido utensilios', 'Cambio de cupos', 'Avisos'],
+  'Servicios Urbanos': ['Luminaria'],
+  'Cultura': ['Orquesta'],
+  'Equipamiento': ['Heladera', 'Cocina', 'Freezer', 'Termotanque', 'Pava', 'Anafe', 'Multiprocesadora', 'Banderas', 'Ventiladores', 'Calefactores', 'Sillas', 'Bancos'],
+  'Infraestructura': ['Modificaciones edilicias'],
+  'Desarrollo Territorial': ['Cartelería', 'Señalización'],
+  'Desarrollo Educativo': ['Actos escolares (sonido / escenario / sillas)', 'Micros', 'CEDEM', 'Espacios municipales (EMAC, Paramount)', 'Grupo de baile, artístico o bandas musicales (EMMU)']
+};
+
+/**
+ * EJECUTAR UNA SOLA VEZ desde el editor. Crea la planilla nueva en tu Drive (si ya existe, no la toca) y revisa
+ * que el Portal responda. El resultado aparece en "Registro de ejecución".
+ */
+function prepararReclamosVisitas() {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('visitas_id'), libro;
+  if (id) {
+    libro = SpreadsheetApp.openById(id);
+    Logger.log('La planilla ya estaba creada: ' + libro.getUrl());
+  } else {
+    libro = SpreadsheetApp.create(VISITAS.nombre);
+    var sh = libro.getSheets()[0].setName(VISITAS.hoja);
+    sh.getRange(1, 1, 1, VISITAS_COLS.length).setValues([VISITAS_COLS]).setFontWeight('bold').setBackground('#163C68').setFontColor('#FFFFFF');
+    sh.setFrozenRows(1);
+    [120, 130, 130, 150, 170, 200, 420, 130, 180, 200, 220].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+    props.setProperty('visitas_id', libro.getId());
+    Logger.log('✅ Planilla creada: ' + libro.getUrl());
+  }
+  secretoVisitas_();
+  // Ticket inventado: si el Portal contesta 401 quiere decir que responde bien y que rechaza lo que no es válido
+  var r = pedirPortal_('prueba.invalida');
+  Logger.log(r.codigo === 401 ? '✅ El Portal responde bien. Ahora publicá la versión nueva.'
+    : '⚠️ El Portal contestó ' + r.codigo + '. Si es 403, pedile a Matías la clave PORTAL_SSO_VERIFY_KEY y cargala en Configuración del proyecto → Propiedades del script, con el nombre PORTAL_SSO_VERIFY_KEY.');
+}
+
+function doPost(e) {
+  try {
+    var p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (p.accion === 'sesion') return json_(sesionVisitas_(p.ticket));
+    var u = leerClave_(p.clave);
+    if (!u) return json_({ ok: false, codigo: 'sesion', version: VERSION_SCRIPT, error: 'Hay que volver a confirmar el acceso con el Portal' });
+    if (p.accion === 'visitas') return json_({ ok: true, version: VERSION_SCRIPT, visitas: leerVisitas_() });
+    if (p.accion === 'guardarVisita') return json_(guardarVisita_(p.reclamo, u));
+    return json_({ ok: false, version: VERSION_SCRIPT, error: 'Acción desconocida' });
+  } catch (err) {
+    return json_({ ok: false, version: VERSION_SCRIPT, error: String(err && err.message || err) });
+  }
+}
+
+// ── Acceso
+function pedirPortal_(ticket) {
+  var cab = {}, k = PropertiesService.getScriptProperties().getProperty('PORTAL_SSO_VERIFY_KEY');
+  if (k) cab['X-Portal-Verify-Key'] = k;
+  var r = UrlFetchApp.fetch(PORTAL_VERIFICAR, { method: 'post', contentType: 'application/json', headers: cab, muteHttpExceptions: true,
+    payload: JSON.stringify({ token: ticket, appId: PORTAL_APP_ID }) });
+  var j = null; try { j = JSON.parse(r.getContentText()); } catch (e) {}
+  return { codigo: r.getResponseCode(), datos: j };
+}
+function sesionVisitas_(ticket) {
+  ticket = String(ticket || '');
+  if (!ticket || ticket.length > 4000) return { ok: false, codigo: 'sesion', version: VERSION_SCRIPT, error: 'Falta el ticket del Portal' };
+  var r = pedirPortal_(ticket), u = r.datos && r.datos.user;
+  if (r.codigo !== 200 || !r.datos.valid || !u || !u.email || u.appId !== PORTAL_APP_ID)
+    return { ok: false, codigo: 'sesion', version: VERSION_SCRIPT, error: 'El Portal no confirmó el acceso (' + r.codigo + ')' };
+  var vence = Date.now() + HORAS_CLAVE * 3600000;
+  return { ok: true, version: VERSION_SCRIPT, clave: firmarClave_({ e: String(u.email).toLowerCase(), v: vence }), vence: vence, email: String(u.email).toLowerCase() };
+}
+function secretoVisitas_() {
+  var props = PropertiesService.getScriptProperties(), s = props.getProperty('visitas_secreto');
+  if (s) return s;
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    s = props.getProperty('visitas_secreto');
+    if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); props.setProperty('visitas_secreto', s); }
+    return s;
+  } finally { lock.releaseLock(); }
+}
+function firma_(texto) { return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(texto, secretoVisitas_())); }
+function firmarClave_(datos) {
+  var cuerpo = Utilities.base64EncodeWebSafe(JSON.stringify(datos), Utilities.Charset.UTF_8);
+  return cuerpo + '.' + firma_(cuerpo);
+}
+/** Devuelve { e: email, v: vencimiento } si la clave es válida y no venció; si no, null */
+function leerClave_(clave) {
+  var p = String(clave || '').split('.');
+  if (p.length !== 2 || firma_(p[0]) !== p[1]) return null;
+  try {
+    var d = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(p[0])).getDataAsString('UTF-8'));
+    return d && d.e && d.v > Date.now() ? d : null;
+  } catch (e) { return null; }
+}
+
+// ── Guardar y leer
+function hojaVisitas_() {
+  var id = PropertiesService.getScriptProperties().getProperty('visitas_id');
+  if (!id) throw new Error('Falta crear la planilla: ejecutá prepararReclamosVisitas en el editor del script');
+  var sh = SpreadsheetApp.openById(id).getSheetByName(VISITAS.hoja);
+  if (!sh) throw new Error('No encontré la hoja ' + VISITAS.hoja + ' en la planilla de reclamos de visitas');
+  return sh;
+}
+/** Revisa un reclamo. Devuelve { error } o { fila: [institución … contacto] } */
+function validarVisita(r) {
+  r = r || {};
+  function t(v, max) { return String(v == null ? '' : v).trim().slice(0, max); }
+  var inst = t(r.inst, 80), tipo = t(r.tipo, 150), otro = t(r.otro, 150), det = t(r.det, 2000), rel = t(r.relevador, 120), con = t(r.contacto, 200);
+  var tipos = Object.prototype.hasOwnProperty.call(VISITAS_CATEGORIAS, r.cat) ? VISITAS_CATEGORIAS[r.cat] : null;
+  if (!/^[A-Za-z0-9_-]{8,60}$/.test(String(r.id || ''))) return { error: 'Falta el identificador del reclamo' };
+  if (!inst) return { error: 'Falta la institución' };
+  if (VISITAS_AREAS.indexOf(r.area) < 0) return { error: 'Falta el área' };
+  if (!tipos) return { error: 'Falta la categoría' };
+  if (tipo === 'Otro') { if (!otro) return { error: 'Falta aclarar cuál es el otro tipo de reclamo' }; tipo = 'Otro: ' + otro; }
+  else if (tipos.indexOf(tipo) < 0) return { error: 'Falta el tipo de reclamo' };
+  if (!det) return { error: 'Falta la descripción' };
+  if (VISITAS_PRIORIDADES.indexOf(r.prioridad) < 0) return { error: 'Falta la prioridad' };
+  if (!rel) return { error: 'Falta el nombre del relevador' };
+  if (!con) return { error: 'Falta el contacto de la institución' };
+  return { fila: [inst, r.area, r.cat, tipo, det, r.prioridad, rel, con] };
+}
+/** Un texto que empieza como fórmula se guarda como texto (el apóstrofo no se ve en la celda) */
+function celdaTexto_(v) { v = String(v); return /^[=+\-@']/.test(v) ? "'" + v : v; }
+
+function guardarVisita_(r, u) {
+  var v = validarVisita(r);
+  if (v.error) return { ok: false, codigo: 'datos', version: VERSION_SCRIPT, error: v.error };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { ok: false, version: VERSION_SCRIPT, error: 'Hay muchas cargas a la vez. Probá de nuevo en unos segundos' };
+  try {
+    var sh = hojaVisitas_(), ult = sh.getLastRow();
+    // Si se reintenta el mismo envío (por ejemplo, se cortó la señal) no se carga dos veces
+    if (ult > 1) {
+      var ids = sh.getRange(2, 1, ult - 1, 1).getDisplayValues();
+      for (var i = ids.length - 1; i >= 0; i--) if (ids[i][0] === r.id) {
+        return { ok: true, version: VERSION_SCRIPT, repetido: true, visita: itemVisita_(sh.getRange(i + 2, 1, 1, VISITAS_COLS.length).getDisplayValues()[0]) };
+      }
+    }
+    var fila = [r.id, Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'yyyy-MM-dd HH:mm')].concat(v.fila, [u.e]);
+    if (ult + 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 200);
+    sh.getRange(ult + 1, 1, 1, fila.length).setNumberFormat('@').setValues([fila.map(celdaTexto_)]);
+    SpreadsheetApp.flush();
+    return { ok: true, version: VERSION_SCRIPT, visita: itemVisita_(fila) };
+  } finally { lock.releaseLock(); }
+}
+/** item: [0 id, 1 fecha 'AAAA-MM-DD HH:MM', 2 institución, 3 área, 4 categoría, 5 tipo, 6 descripción, 7 prioridad, 8 relevador, 9 contacto]. La cuenta que cargó queda solo en la planilla. */
+function itemVisita_(f) { return f.slice(0, 10).map(function (x) { return String(x); }); }
+function leerVisitas_() {
+  var sh = hojaVisitas_(), ult = sh.getLastRow();
+  if (ult < 2) return { total: 0, items: [] };
+  var desde = Math.max(2, ult - MAX_VISITAS + 1);
+  var items = sh.getRange(desde, 1, ult - desde + 1, VISITAS_COLS.length).getDisplayValues()
+    .filter(function (f) { return f[0] && f[2]; }).map(itemVisita_).reverse();
+  return { total: items.length + (desde - 2), items: items };
+}
+
 // Para poder probarlo fuera de Google (node)
-if (typeof module !== 'undefined') module.exports = { construirDatos: construirDatos, construirReclamos: construirReclamos, construirPedidos: construirPedidos, idInst_: idInst_, VERSION_SCRIPT: VERSION_SCRIPT };
+if (typeof module !== 'undefined') module.exports = { construirDatos: construirDatos, construirReclamos: construirReclamos, construirPedidos: construirPedidos, idInst_: idInst_, validarVisita: validarVisita, doPost: doPost, prepararReclamosVisitas: prepararReclamosVisitas, VISITAS_CATEGORIAS: VISITAS_CATEGORIAS, VISITAS_AREAS: VISITAS_AREAS, VISITAS_PRIORIDADES: VISITAS_PRIORIDADES, VERSION_SCRIPT: VERSION_SCRIPT };

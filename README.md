@@ -9,6 +9,7 @@ Lee (sin modificar) tres planillas de Google a través de un Apps Script propio.
 | 📊 Vista general | Filtros combinables (tipo, años, categoría, nivel, gestión, localidad, proveedor) y gráficos; institución × categoría |
 | 📋 Registros | Todos los registros con búsqueda, orden y Excel |
 | 📄 Ficha para visita | Desde la ficha: elegir apartados, columnas, período y formato; imprimir / guardar PDF (hojas numeradas) o Excel |
+| 📝 Reclamos | Reclamos de visitas de todas las escuelas por área, con filtros, Excel y escuelas con y sin reclamos |
 | 🩺 Calidad de datos | Problemas agrupados por tipo, con botón **↗ Ir a la celda** que abre la planilla justo donde hay que revisar |
 
 ## De dónde salen los datos
@@ -25,9 +26,14 @@ Lee (sin modificar) tres planillas de Google a través de un Apps Script propio.
 Solo lectura. Salen de **SAE | Tablero Gestión → Reclamos**. El script (1.2.0+) los manda por escuela (`?accion=reclamos&inst=EP 12`, últimos 20)
 cuando se abre una ficha. No se mandan patologías, cupos ni horarios.
 
+## Reclamos de visitas (desde 0.10.0 · script 1.5.0)
+Se cargan desde la ficha (➕ Cargar reclamo) o desde la vista 📝 Reclamos y se guardan en una planilla propia, una fila por reclamo.
+No se mezclan con los reclamos del Tablero. Para verlos o cargarlos se confirma el acceso con el Portal (dura 12 horas).
+Las opciones del formulario están en dos lugares y tienen que coincidir: `js/visitas.js` y `apps-script/Codigo.gs` (`VISITAS_…`).
+
 ## Archivos
 - `index.html` · la página. `css/` estilos (`tokens-3f.css` es el del kit, sin cambios). `js/` lógica:
-  `config.js` (solo la URL del script: se completa una vez y no viene en las actualizaciones), `version.js` (versiones: viene en cada actualización), `escuelas-extra.js` (dirección y directora, del equipo), `coordenadas.js` (lat/lng de cada escuela, del mapa de SAE Gestión: solo nombre y coordenadas), `datos.js` (carga y copia guardada), `app.js` (vistas), `graficos.js` (gráficos SVG sin librerías), `excel.js` (Excel sin librerías), `pdf.js` (PDF a color sin librerías, para la Ficha para visita).
+  `config.js` (solo la URL del script: se completa una vez y no viene en las actualizaciones), `version.js` (versiones: viene en cada actualización), `escuelas-extra.js` (dirección y directora, del equipo), `coordenadas.js` (lat/lng de cada escuela, del mapa de SAE Gestión: solo nombre y coordenadas), `datos.js` (carga y copia guardada), `app.js` (vistas), `visitas.js` (reclamos de visitas), `graficos.js` (gráficos SVG sin librerías), `excel.js` (Excel sin librerías), `pdf.js` (PDF a color sin librerías, para la Ficha para visita).
 - `apps-script/Codigo.gs` · el script que lee las planillas. Cómo publicarlo: `apps-script/PUBLICAR.md`.
 - `vercel.json` · encabezados de seguridad del kit. `AGENTS.md` · reglas del ecosistema.
 

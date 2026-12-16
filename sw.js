@@ -3,13 +3,13 @@
  * Con internet siempre pide la versión nueva (red primero); si no hay señal o tarda, usa la copia guardada.
  * Los datos de las planillas NO pasan por acá: la página guarda su propia copia (localStorage).
  */
-var CACHE = 'ficha-escuelas-v2';
+var CACHE = 'ficha-escuelas-v3';
 var FUENTES = 'ficha-escuelas-fuentes-v1';
 var ARCHIVOS = [
   './', 'index.html', 'manifest.webmanifest',
   'css/tokens-3f.css', 'css/app.css',
   'js/config.js', 'js/version.js', 'js/util.js', 'js/excel.js', 'js/pdf.js', 'js/escuelas-extra.js', 'js/coordenadas.js',
-  'js/datos.js', 'js/graficos.js', 'js/app.js',
+  'js/datos.js', 'js/graficos.js', 'js/visitas.js', 'js/app.js',
   'assets/logo_3f_96.png', 'assets/logo_3f_chico.png', 'assets/icono-192.png', 'assets/icono-512.png'
 ];
 var ESPERA_MS = 4000;   // si la red tarda más que esto, se muestra la copia (y se actualiza igual por detrás)

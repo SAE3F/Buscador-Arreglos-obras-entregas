@@ -1,12 +1,12 @@
 // Ficha Escuelas · Estado del sistema (estado.html). Solo lee: archivos del sitio, versiones, Apps Script, datos y este dispositivo.
 (function () {
   'use strict';
-  var VERSION_ESTADO = '0.9.0';          // versión de la página con la que se armó esta revisión (las "marcas" son de esta versión)
+  var VERSION_ESTADO = '0.10.0';          // versión de la página con la que se armó esta revisión (las "marcas" son de esta versión)
   var C = window.CONFIG || {};
 
   /* Archivos que tiene que haber. "marcas": textos que solo están en la última versión (si falta alguno, el archivo quedó viejo). */
   var ARCHIVOS = [
-    { ruta: 'index.html', marcas: ['barraFicha', 'bPleg', 'manifest.webmanifest', 'btnInstalar', 'bCosa', 'js/coordenadas.js', 'filtros-r-q'] },
+    { ruta: 'index.html', marcas: ['barraFicha', 'bPleg', 'manifest.webmanifest', 'btnInstalar', 'bCosa', 'js/visitas.js', 'js/coordenadas.js', 'filtros-r-q'] },
     { ruta: 'estado.html', marcas: ['js/estado.js', 'estResumen'] },
     { ruta: 'manifest.webmanifest', marcas: ['app=1', 'icono-maskable-512'] },
     { ruta: 'sw.js', marcas: ['chequeo', 'redPrimero', 'estado.html'] },
@@ -21,7 +21,8 @@
     { ruta: 'js/graficos.js', marcas: ['window.G'] },
     { ruta: 'js/escuelas-extra.js', marcas: ['ESCUELAS_EXTRA'] },
     { ruta: 'js/coordenadas.js', marcas: ['ESCUELAS_COORDS'] },
-    { ruta: 'js/app.js', marcas: ['vigilarVersion', 'resumirViejos', 'REC_ABIERTOS', 'barraFicha', 'opcionesProv', 'textoPeriodoVisita', 'estado.html', 'fe-version-abierta'] },
+    { ruta: 'js/visitas.js', marcas: ['window.Visitas'] },
+    { ruta: 'js/app.js', marcas: ['Visitas.pintarFicha', 'vigilarVersion', 'resumirViejos', 'REC_ABIERTOS', 'barraFicha', 'opcionesProv', 'textoPeriodoVisita', 'estado.html', 'fe-version-abierta'] },
     { ruta: 'js/estado.js', marcas: ['VERSION_ESTADO'] },
     { ruta: 'assets/logo_3f_96.png', img: true }, { ruta: 'assets/logo_3f_chico.png', img: true },
     { ruta: 'assets/icono-192.png', img: true }, { ruta: 'assets/icono-512.png', img: true },

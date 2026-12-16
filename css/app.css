@@ -654,7 +654,7 @@ html.dark .rec-rel { background: rgba(57,135,229,.12); border: 1px dashed rgba(5
 
   /* Barra fija de la ficha (reemplaza a las pestañas mientras la ficha está abierta) */
   body.con-ficha .nav-wrap { display: none; }
-  .barra-ficha { position: fixed; left: 0; right: 0; bottom: 0; z-index: 330; display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem;
+  .barra-ficha { position: fixed; left: 0; right: 0; bottom: 0; z-index: 330; display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem;
     padding: .35rem .4rem calc(.35rem + env(safe-area-inset-bottom)); background: var(--bg-card); border-top: 1px solid var(--border); box-shadow: 0 -6px 18px rgba(0, 20, 45, .12); }
   .barra-ficha[hidden] { display: none !important; }
   .barra-ficha > * { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; min-height: 52px; border: 0; border-radius: 10px;
@@ -730,3 +730,44 @@ html.dark .est-tit { color: #7fb2ff; }
 @keyframes estResaltar { 0% { box-shadow: 0 0 0 4px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
 .est-pie { margin-top: 1rem; text-align: center; }
 @media (max-width: 640px) { .pagina-estado { padding-bottom: 0; } .est-pend { flex-direction: column; gap: .1rem; } .est-pend span { white-space: normal; } }
+
+/* ---- v0.10.0: reclamos de visitas ---- */
+.reclamo.pri-critica { --rc: var(--danger); } .reclamo.pri-alta { --rc: #b45309; } .reclamo.pri-media { --rc: var(--primary); } .reclamo.pri-baja { --rc: #5b6676; }
+html.dark .reclamo.pri-critica { --rc: #f87171; } html.dark .reclamo.pri-alta { --rc: var(--accent); } html.dark .reclamo.pri-baja { --rc: #a3afbf; }
+.visita .rec-det { white-space: pre-line; overflow-wrap: anywhere; }
+.visita .rec-res { overflow-wrap: anywhere; }
+.vis-inst { color: var(--primary); font-weight: 700; text-decoration: none; }
+.vis-inst:hover { text-decoration: underline; }
+.vis-area + .vis-area { margin-top: 1.2rem; }
+.vis-area h3 { margin: 0 0 .5rem; font-size: 1rem; color: var(--text-primary); }
+.vis-area h3 .cuenta { color: var(--text-secondary); font-weight: 600; }
+.vis-todos { margin-top: .6rem; }
+.vis-kpis .kpi { text-align: left; font: inherit; color: inherit; }
+.vis-kpis .kpi > span { display: flex; }
+.vis-kpis .kpi[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-light); }
+.vis-kpis .kpi:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.vis-filtros { margin: .8rem 0 1.1rem; }
+.vis-acceso p { max-width: 46ch; margin: 0 auto .9rem; }
+.vis-error { color: var(--danger); font-weight: 600; }
+html.dark .vis-error { color: #f87171; }
+#visitaNueva .modal { width: min(640px, 100%); }
+.vis-form .campo { min-width: 0; }
+.vis-form .campo[hidden] { display: none; }
+.vis-form textarea { resize: vertical; min-height: 96px; }
+.vis-dos { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+.vis-radios { display: flex; flex-wrap: wrap; gap: .4rem; }
+.vis-radios label { position: relative; cursor: pointer; }
+.vis-radios input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; cursor: pointer; }
+.vis-radios span { display: block; border: 1px solid var(--border-strong); border-radius: 999px; padding: .4rem .9rem; font-size: .88rem; color: var(--text-primary); }
+.vis-radios input:checked + span { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+html.dark .vis-radios input:checked + span { color: #0f172a; }
+.vis-radios input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
+.vis-form .falta input, .vis-form .falta select, .vis-form .falta textarea, .vis-form fieldset.falta { border-color: var(--danger); }
+.vis-form .falta label, .vis-form .falta legend { color: var(--danger); }
+.vis-form .falta .vis-radios label { color: inherit; }
+html.dark .vis-form .falta label, html.dark .vis-form .falta legend { color: #f87171; }
+@media (max-width: 640px) {
+  .vis-dos { grid-template-columns: 1fr; }
+  .vis-form input, .vis-form select, .vis-form textarea { font-size: 16px; }   /* con menos, el iPhone agranda la pantalla al escribir */
+  .vis-radios span { padding: .55rem 1rem; }
+}

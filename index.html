@@ -2,6 +2,19 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
+  <!-- Reclamos de visitas: si ya hay sesión vigente, el Guardián no usa el ticket que trae el Portal. Se guarda en memoria para
+       que lo verifique el Apps Script (js/visitas.js). No reemplaza ni cambia al Guardián, que sigue igual acá abajo. -->
+  <script>
+  (function () {
+    function vigente(d) { try { var p = JSON.parse(d.getItem('portal3f_sso_session')); return !!(p && (!p.exp || p.exp > Date.now())); } catch (e) { return false; } }
+    try {
+      var t = new URLSearchParams(location.search).get('sso_token'), hay = false;
+      try { hay = vigente(localStorage); } catch (e) {}
+      if (!hay) { try { hay = vigente(sessionStorage); } catch (e) {} }
+      if (t && hay) window.FE_TICKET = t;
+    } catch (e) {}
+  })();
+  </script>
   <!-- PORTAL EDUCACIÓN 3F — GUARDIÁN SSO ESTRICTO (HMAC-SHA256 vía /api/sso-verify) -->
   <style id="portal3f-guard-style">html { visibility: hidden !important; }</style>
   <script>
@@ -156,6 +169,7 @@
       <button role="tab" data-vista="buscador" aria-selected="true">🔎 <span>Buscador</span></button>
       <button role="tab" data-vista="general" aria-selected="false">📊 <span>Vista <span class="txt-largo">general</span></span></button>
       <button role="tab" data-vista="registros" aria-selected="false">📋 <span>Registros</span> <span class="cuenta" id="cuentaRegistros"></span></button>
+      <button role="tab" data-vista="visitas" aria-selected="false">📝 <span>Reclamos</span></button>
       <button role="tab" class="solo-pc" data-vista="calidad" aria-selected="false">🩺 <span><span class="txt-largo">Calidad de </span>datos</span> <span class="cuenta" id="cuentaAvisos"></span></button>
     </div>
   </nav>
@@ -345,6 +359,11 @@
       </article>
     </section>
 
+    <!-- ══════════ RECLAMOS DE VISITAS ══════════ -->
+    <section id="vista-visitas" data-vista="visitas" class="oculto">
+      <div id="visitas"></div>
+    </section>
+
     <!-- ══════════ CALIDAD ══════════ -->
     <section id="vista-calidad" data-vista="calidad" class="oculto">
       <div id="calidad"></div>
@@ -357,6 +376,7 @@
   <div class="tooltip oculto" id="tooltip" role="tooltip"></div>
   <datalist id="dlInst"></datalist>
   <div class="modal-fondo oculto" id="visita" role="dialog" aria-modal="true" aria-labelledby="visitaTitulo"></div>
+  <div class="modal-fondo oculto" id="visitaNueva" role="dialog" aria-modal="true" aria-labelledby="visNuevaTit"></div>
   <div id="impresion" aria-hidden="true"></div>
 
   <script src="js/config.js"></script>
@@ -375,6 +395,7 @@
   <script src="js/suministros-limpieza-2025.js"></script>
   <script src="js/datos.js"></script>
   <script src="js/graficos.js"></script>
+  <script src="js/visitas.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

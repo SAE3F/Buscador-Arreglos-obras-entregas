@@ -15,8 +15,10 @@
 - **Entregas:** un `.zip` con **solo los archivos que cambiaron**, con rutas desde la raíz del repo. Decir siempre:
   qué versión tiene que aparecer abajo en la página y **si hay que volver a publicar el Apps Script**.
 - **Nunca mandar `js/config.js` en las actualizaciones** (tiene mi URL del script). Las versiones van en `js/version.js`.
-- **Nunca hacer push al repo**: lo subo yo (GitHub → Vercel).
-- La página es **solo de lectura**: no escribe ni modifica planillas hasta nueva orden.
+- **Push al repo:** solo cuando el equipo lo pide en ese momento (GitHub → Vercel publica solo). Si no, se entrega un zip.
+- **SIEMPRE revisar los commits** antes de empezar cada actualización y otra vez antes de subirla o entregarla: hay más de una persona o
+  herramienta subiendo cambios. Se trabaja sobre lo último de `main` y se adapta lo nuevo.
+- La página es **solo de lectura** sobre las planillas del equipo. Única excepción (16/12/2026): los **reclamos de visitas**, que se guardan en su propia planilla.
 - Antes de escribir en cualquier planilla real del equipo: decir exactamente qué se cambia y esperar mi OK.
 - **Repo público:** nada de teléfonos, mails personales, CUIT, montos, N° de factura/remito ni claves en el código.
 - Probar siempre: compu y celular, modo claro y oscuro, sin scroll hacia el costado.
@@ -120,6 +122,10 @@ vercel.json, AGENTS.md, assets/ (del kit), README.md   (vercel.json: sw.js sin c
 - **Más adelante:** sumar al Portal Educación 3F (Matías, `APP_ID`, guardián SSO); activar montos.
 
 ### Decisiones tomadas (para no volver a preguntar)
+- **Reclamos de visitas (0.10.0):** `js/visitas.js` + Apps Script 1.5.0 (`doPost`). Reemplazan al formulario de Google "Notas y observaciones: Visita a Instituciones"
+  (mismas preguntas; sus respuestas no se pasaron). Planilla nueva, sin estados de seguimiento. Los cargan y los ven todos los que entran a la página.
+  Van en un apartado propio de la ficha, agrupados por área, y en la vista 📝 Reclamos. No se mezclan con "Últimos reclamos" ni con "Desarrollo Educativo".
+  Acceso: la página va al Portal y vuelve con un ticket sin usar (`window.FE_TICKET`, se toma antes del Guardián, que no se modifica); el script lo verifica en `/api/sso-verify` y da una clave firmada de 12 h.
 - Reclamos: **solo lectura**, en un **apartado propio de la ficha** ("📣 Últimos reclamos", no pestaña), últimos **5/10/20** a elección,
   **sin clave** en el script, **sin gráficos de reclamos** en la Vista general (la página es de entregas, obras y arreglos).
 - Cómo llegar: **desde la Municipalidad de Tres de Febrero (Alberdi 4840, Caseros)**, con coordenadas (respaldo: dirección).
@@ -251,3 +257,7 @@ vercel.json, AGENTS.md, assets/ (del kit), README.md   (vercel.json: sw.js sin c
 - **26/11/2026:** **0.8.4**: cartel de actualización disponible. Se entregó zip completo para no mezclar versiones. Script sigue 1.3.0 (sin cambios).
 - **26/11/2026:** pendiente: página Estado del sistema (como la de SAE Reclamos).
 - **26/11/2026:** **0.9.0**: página Estado del sistema (archivos, versiones, script, datos, dispositivo). Zip completo. Script sigue 1.3.0.
+- **14 y 15/12/2026:** (resumen de los commits) Desarrollo Educativo y script 1.4.0; entregas estáticas de librería, limpieza, deportivos, agua y varios; detalle de la ficha en "Mostrar todo".
+- **16/12/2026:** entregas estáticas de librería y limpieza 2025 (commits).
+- **16/12/2026:** regla nueva: revisar siempre los commits antes de cada actualización.
+- **16/12/2026:** **0.10.0** + **Apps Script 1.5.0**: reclamos de visitas. Hay que ejecutar una vez `prepararReclamosVisitas` y publicar como Nueva versión (ver PUBLICAR.md).

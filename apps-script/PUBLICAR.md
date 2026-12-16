@@ -1,7 +1,7 @@
 # Publicar el Apps Script (una sola vez · ~5 minutos)
 
-El script **solo lee** las 3 planillas (BASE DE DATOS, SAE | Tablero Gestión y Facturación SAE 2026).
-No escribe ni borra nada. Hay que publicarlo con una cuenta de Google que **pueda abrir las 3**.
+El script **solo lee** las planillas del equipo (BASE DE DATOS, SAE | Tablero Gestión y Facturación SAE 2026): no escribe ni borra nada en ellas.
+Desde la 1.5.0 escribe únicamente en su propia planilla de reclamos de visitas (ver más abajo). Hay que publicarlo con una cuenta de Google que **pueda abrir las 3**.
 
 1. Entrá a <https://script.google.com> → **Nuevo proyecto**. Ponele de nombre `SAE Entregas – lector`.
 2. Borrá lo que trae `Código.gs`, pegá todo el contenido de `apps-script/Codigo.gs` y guardá (💾).
@@ -26,6 +26,17 @@ Así la página abre siempre rápido y los datos tienen como mucho 1 hora, aunqu
 3. En **Registro de ejecución** tiene que decir `Listo: los datos se van a rehacer solos cada hora.`
 4. Para verlo: menú izquierdo ⏰ **Activadores** → aparece `actualizarAutomatico` · *Basado en el tiempo* · *Cada hora*.
 Para apagarla: ejecutar **`desactivarActualizacionAutomatica`** (vuelve a la copia de 10 minutos).
+
+## Reclamos de visitas (desde 1.5.0 · hacerlo una vez)
+1. Pegá el `Codigo.gs` nuevo en `Código.gs`, reemplazando todo, y guardá (💾).
+2. Arriba, elegí la función **`prepararReclamosVisitas`** → **▶ Ejecutar**. Google pide dos permisos nuevos (crear y editar la planilla
+   y conectarse con el Portal): aceptalos igual que la primera vez.
+3. En **Registro de ejecución** tiene que decir `✅ Planilla creada: …` (guardá ese link) y `✅ El Portal responde bien`.
+4. **Implementar → Administrar implementaciones → ✏️ → Versión: Nueva versión → Implementar**. La URL no cambia.
+
+La planilla se llama **Ficha Escuelas | Reclamos de visitas** y queda en el Drive de quien ejecutó la función. Para corregir o borrar un
+reclamo se hace ahí. No cambiar el nombre de la hoja (`Reclamos`) ni el orden de las columnas.
+Para cargar y ver reclamos de visitas hay que haber entrado por el Portal: el script verifica el ticket y entrega una clave de 12 horas.
 
 ## Cuando cambie el script
 Pegá el código nuevo, guardá y andá a **Implementar → Administrar implementaciones → ✏️ → Versión: Nueva versión → Implementar**.
