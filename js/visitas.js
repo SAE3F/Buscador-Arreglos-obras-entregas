@@ -5,6 +5,8 @@
   var $ = U.$, $$ = U.$$, esc = U.esc, n = U.n;
   var CLAVE_SESION = 'fe-visitas-sesion', CLAVE_VUELTA = 'fe-visitas-vuelta', VERSION_MINIMA = '1.5.0';
   var PORTAL = 'https://portaleducacion-3f.vercel.app/?returnTo=ficha-escuelas';
+  // Planilla donde se guardan (la crea prepararReclamosVisitas). Solo la abre quien tenga permiso en Google.
+  var PLANILLA = 'https://docs.google.com/spreadsheets/d/13-s1pXpiVvMkDLmxsiCRUCmsh2i7Yio8HTuMHcFV110/edit';
   var POR_AREA = 5, POR_TANDA = 50, VIGENCIA_MS = 3 * 60000;
 
   // Las mismas opciones están en apps-script/Codigo.gs (VISITAS_…). Si se cambia una, cambiar las dos.
@@ -110,6 +112,7 @@
   function clasePri(p) { p = U.norm(p); return /^(critica|alta|media|baja)$/.test(p) ? p : 'baja'; }
   function plural(k, uno) { return n(k) + ' ' + uno + (k === 1 ? '' : 's'); }
   function botonCargar(inst) { return '<button type="button" class="btn btn-primary btn-sm" data-visita-nueva="' + esc(inst) + '">➕ Cargar reclamo</button>'; }
+  function botonPlanilla() { return '<a class="btn btn-secondary btn-sm" href="' + PLANILLA + '" target="_blank" rel="noopener" title="Abre la planilla de Google donde se guardan los reclamos de visitas">📄 Ver planilla</a>'; }
   function html(r, conInst) {
     return '<div class="reclamo visita pri-' + clasePri(r.pri) + '" data-rec="vis|' + esc(r.id) + '"><div class="rec-cab"><span class="estado-pill">' + esc(r.pri) + '</span>' +
       '<b class="num">' + U.fecha(r.fecha) + '</b>' + (conInst ? '<a href="#" class="vis-inst" data-inst="' + esc(r.inst) + '">' + esc(r.inst) + '</a>' : '') +
@@ -141,7 +144,7 @@
   // ───────────────────────── apartado de la ficha
   Visitas.htmlFicha = function (i) {
     return '<article class="card" id="fVisitas"><div class="card-header"><div><h2>📝 Reclamos de visitas</h2><p class="card-subtitle" id="fVisSub">Cargando…</p></div>' +
-      '<div class="fila no-print">' + botonCargar(i.id) + '</div></div><div class="card-body"><div id="fVisLista"><div class="esqueleto" style="height:60px"></div></div></div></article>';
+      '<div class="fila no-print">' + botonCargar(i.id) + botonPlanilla() + '</div></div><div class="card-body"><div id="fVisLista"><div class="esqueleto" style="height:60px"></div></div></div></article>';
   };
   Visitas.pintarFicha = function (i) {
     if (!$('#fVisLista')) return;
@@ -182,7 +185,7 @@
   };
   function armarVista(c) {
     c.innerHTML = '<div class="kpis vis-kpis" id="vKpis"></div>' +
-      '<article class="card"><div class="card-header"><div><h2>📝 Reclamos de <span class="highlight">visitas</span></h2><p class="card-subtitle" id="vSub"></p></div><div class="fila">' + botonCargar('') +
+      '<article class="card"><div class="card-header"><div><h2>📝 Reclamos de <span class="highlight">visitas</span></h2><p class="card-subtitle" id="vSub"></p></div><div class="fila">' + botonCargar('') + botonPlanilla() +
       '<button type="button" class="btn btn-secondary btn-sm" id="vActualizar">🔄 Actualizar</button><button type="button" class="btn btn-secondary btn-sm solo-pc" id="vExcelVis">⬇️ Excel</button></div></div><div class="card-body">' +
       '<div class="filtros"><div class="campo ancho"><label for="vQ">Buscar</label><input type="search" id="vQ" data-f="q" placeholder="ej. termotanque, poda, EP 12" value="' + esc(F.q) + '"></div></div>' +
       '<details class="mas-filtros vis-filtros"' + (window.matchMedia && matchMedia('(max-width: 640px)').matches ? '' : ' open') + '><summary>⚙️ Filtros</summary><div class="filtros" style="margin-top:.6rem">' +
