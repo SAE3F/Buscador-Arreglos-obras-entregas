@@ -261,3 +261,4 @@ vercel.json, AGENTS.md, assets/ (del kit), README.md   (vercel.json: sw.js sin c
 - **16/12/2026:** entregas estáticas de librería y limpieza 2025 (commits).
 - **16/12/2026:** regla nueva: revisar siempre los commits antes de cada actualización.
 - **16/12/2026:** **0.10.0** + **Apps Script 1.5.0**: reclamos de visitas. Hay que ejecutar una vez `prepararReclamosVisitas` y publicar como Nueva versión (ver PUBLICAR.md).
+- **16/12/2026:** `js/config.js` vuelve a la URL del proyecto "SAE Entregas - lector" (script 1.5.0). Del 14 al 16/12 la página usó otro script publicado aparte (1.4.0), que no se tocó.
