@@ -51,10 +51,16 @@
     var estDep = window.SUMINISTROS_DEPORTIVOS;
     var estAgua = window.SUMINISTROS_AGUA;
     var estVar = window.SUMINISTROS_VARIOS;
+    var estLib25 = window.SUMINISTROS_LIBRERIA_2025;
     var rawRegs = (j.registros || []).slice();
     if (estSum && estSum.items) {
       estSum.items.forEach(function (x) {
         rawRegs.push(['E', 2026, '', x[0], 'Material escolar', x[1], x[2], '', x[3], '', 'Entregado', null, null, x[4], x[5], x[6]]);
+      });
+    }
+    if (estLib25 && estLib25.items) {
+      estLib25.items.forEach(function (x) {
+        rawRegs.push(['E', 2025, '', x[0], 'Material escolar', x[1], x[2], '', x[3], '', 'Entregado', null, null, x[4], x[5], x[6]]);
       });
     }
     if (estLimp && estLimp.items) {
@@ -95,7 +101,7 @@
     });
     regs.sort(function (a, b) { return a.orden < b.orden ? 1 : a.orden > b.orden ? -1 : 0; });
     Datos.regs = regs; Datos.inst = inst; Datos.avisos = j.avisos || [];
-    Datos.hojas = Object.assign({}, (estSum && estSum.hojas) || {}, (estLimp && estLimp.hojas) || {}, (estDep && estDep.hojas) || {}, (estAgua && estAgua.hojas) || {}, (estVar && estVar.hojas) || {}, j.hojas || {});
+    Datos.hojas = Object.assign({}, (estSum && estSum.hojas) || {}, (estLib25 && estLib25.hojas) || {}, (estLimp && estLimp.hojas) || {}, (estDep && estDep.hojas) || {}, (estAgua && estAgua.hojas) || {}, (estVar && estVar.hojas) || {}, j.hojas || {});
     Datos.recPrueba = j.reclamosPrueba || null; Datos.recCache = new Map();
     Datos.pedPrueba = j.pedidosPrueba || null; Datos.pedCache = new Map();
     Datos.meta = { version: j.version, generado: j.generado, montos: !!j.montos, resumen: j.resumen, auto: !!j.auto };
