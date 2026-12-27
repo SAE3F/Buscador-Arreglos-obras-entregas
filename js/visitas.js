@@ -1,17 +1,17 @@
-// Ficha Escuelas · Reclamos de visitas (v0.10.0): formulario, apartado de la ficha y vista "Reclamos".
-// Se guardan en una planilla propia con el Apps Script 1.5.0. Para ver y cargar hay que confirmar el acceso con el Portal (dura 12 h):
-// la página va al Portal y vuelve con un ticket; el script lo verifica con el Portal y entrega una clave. Los reclamos no se guardan en el dispositivo.
+// Ficha Escuelas · Reclamos de visitas (v0.11.0): formulario, apartado de la ficha y vista "Reclamos".
+// Se guardan en Supabase (public.fe_reclamos_visitas) vía /api/visitas con cookie HttpOnly de 12 h emitida por /api/visitas-session
+// al verificar el ticket del Portal (FE_TICKET / sso_token). Los reclamos y las claves no se guardan en localStorage.
 (function () {
   var $ = U.$, $$ = U.$$, esc = U.esc, n = U.n;
-  var CLAVE_SESION = 'fe-visitas-sesion', CLAVE_VUELTA = 'fe-visitas-vuelta', VERSION_MINIMA = '1.5.0';
+  var CLAVE_VUELTA = 'fe-visitas-vuelta';
   var PORTAL = 'https://portaleducacion-3f.vercel.app/?returnTo=ficha-escuelas';
-  // Planilla donde se guardan (la crea prepararReclamosVisitas). Solo la abre quien tenga permiso en Google.
-  var PLANILLA = 'https://docs.google.com/spreadsheets/d/13-s1pXpiVvMkDLmxsiCRUCmsh2i7Yio8HTuMHcFV110/edit';
   var POR_AREA = 5, POR_TANDA = 50, VIGENCIA_MS = 3 * 60000;
+  var SESSION_URL = '/api/visitas-session', VISITAS_URL = '/api/visitas';
 
-  // Las mismas opciones están en apps-script/Codigo.gs (VISITAS_…). Si se cambia una, cambiar las dos.
+  // Las mismas opciones están en lib/fe-server.js (AREAS, PRIORIDADES, ESTADOS).
   var AREAS = [['S.A.E', '🍽️'], ['Infraestructura', '🏗️'], ['Primera Infancia', '👶'], ['Desarrollo Educativo', '🏛️']];
   var PRIORIDADES = ['Crítica', 'Alta', 'Media', 'Baja'];
+  var ESTADOS = ['Abierto', 'En curso', 'Resuelto', 'Descartado'];
   var CATEGORIAS = {
     'Mantenimiento': ['Refrigeración', 'Gas', 'Plomería', 'Atmosférico', 'Electricidad', 'Mantenimiento edilicio'],
     'Ambiente': ['Poda', 'Corte de pasto', 'Basura', 'Escombros / materiales de obra'],
@@ -26,8 +26,8 @@
     'Desarrollo Educativo': ['Actos escolares (sonido / escenario / sillas)', 'Micros', 'CEDEM', 'Espacios municipales (EMAC, Paramount)', 'Grupo de baile, artístico o bandas musicales (EMMU)']
   };
 
-  var Visitas = { OPCIONES: { areas: AREAS, prioridades: PRIORIDADES, categorias: CATEGORIAS } };
-  var lista = null, leida = 0, pidiendo = null, conectando = null, errorAcceso = '';
+  var Visitas = { OPCIONES: { areas: AREAS, prioridades: PRIORIDADES, estados: ESTADOS, categorias: CATEGORIAS } };
+  var lista = null, leida = 0, pidiendo = null, conectando = null, errorAcceso = '', sesionActiva = null;
   var S = null, abrirForm = null;                       // estado de app.js · formulario a abrir al volver del Portal
   var F = filtrosNuevos(), verMas = POR_TANDA, verEscuelas = 'con', areasAbiertas = new Set(), borradores = {};
   function filtrosNuevos() { return { q: '', area: '', cat: '', pri: '', inst: '', desde: '', hasta: '' }; }
@@ -36,55 +36,76 @@
   function usuario() { return window.PORTAL_3F_USER || {}; }
   function mail() { return String(usuario().email || '').toLowerCase(); }
   function sesion() {
-    var s = null; try { s = JSON.parse(localStorage.getItem(CLAVE_SESION) || 'null'); } catch (e) {}
-    if (s && s.clave && s.vence > Date.now() + 60000 && s.email === mail()) return s;
+    if (sesionActiva && sesionActiva.vence > Date.now() + 60000 && (!mail() || sesionActiva.email === mail())) return sesionActiva;
     return null;
   }
-  function olvidarSesion() { try { localStorage.removeItem(CLAVE_SESION); } catch (e) {} lista = null; }
+  function guardarSesionMemoria(j) {
+    if (j && j.authenticated && j.email && j.vence) {
+      sesionActiva = { email: String(j.email).toLowerCase(), nombre: j.nombre || '', role: j.role || '', vence: j.vence };
+    } else {
+      sesionActiva = null;
+    }
+  }
+  function olvidarSesion() { sesionActiva = null; lista = null; }
   function irAlPortal(vuelta) {
     try { localStorage.setItem(CLAVE_VUELTA, JSON.stringify(Object.assign({ t: Date.now() }, vuelta))); } catch (e) {}
     location.href = PORTAL;
   }
-  function scriptAtrasado() {
-    var v = Datos.meta && Datos.meta.version; if (!v) return false;
-    var a = String(v).split('.').map(Number), b = VERSION_MINIMA.split('.').map(Number);
-    for (var k = 0; k < 3; k++) if ((a[k] || 0) !== b[k]) return (a[k] || 0) < b[k];
-    return false;
-  }
-  function llamar(datos) {
-    var ctrl = window.AbortController ? new AbortController() : null, tope = setTimeout(function () { if (ctrl) ctrl.abort(); }, 45000);
-    // texto plano: así el navegador no hace una consulta previa, que Apps Script no contesta
-    return fetch(CONFIG.SCRIPT_URL, { method: 'POST', body: JSON.stringify(datos), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ctrl && ctrl.signal })
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .catch(function () {
-        throw new Error(navigator.onLine === false ? 'No hay internet' : scriptAtrasado() ? 'Falta publicar el Apps Script ' + VERSION_MINIMA : 'El script de Google no respondió');
+  function llamarApi(url, opciones) {
+    var ctrl = window.AbortController ? new AbortController() : null, tope = setTimeout(function () { if (ctrl) ctrl.abort(); }, 20000);
+    var opts = Object.assign({ credentials: 'same-origin', signal: ctrl && ctrl.signal }, opciones || {});
+    if (opts.body && typeof opts.body !== 'string') {
+      opts.body = JSON.stringify(opts.body);
+      opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+    }
+    return fetch(url, opts)
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (r.ok && j && j.ok) return j;
+          var e = new Error((j && j.error) || ('HTTP ' + r.status));
+          e.status = r.status;
+          e.codigo = (j && j.codigo) || (r.status === 401 ? 'sesion' : undefined);
+          if (e.codigo === 'sesion') olvidarSesion();
+          throw e;
+        });
       })
-      .then(function (j) {
-        if (j && j.ok) return j;
-        var e = new Error((j && j.error) || 'Respuesta inválida del script'); e.codigo = j && j.codigo;
-        if (e.codigo === 'sesion') olvidarSesion();
-        throw e;
+      .catch(function (e) {
+        if (e && e.status) throw e;
+        throw new Error(navigator.onLine === false ? 'No hay internet' : 'No se pudo conectar con el servidor');
       })
       .finally(function () { clearTimeout(tope); });
   }
-  /** Se llama una vez al abrir la página (app.js): usa el ticket si se volvió del Portal y retoma lo que se estaba haciendo */
+  /** Se llama una vez al abrir la página (app.js): intercambia FE_TICKET por cookie HttpOnly o verifica si ya hay cookie vigente */
   Visitas.iniciar = function (estado) {
     S = estado;
     var v = null; try { v = JSON.parse(localStorage.getItem(CLAVE_VUELTA) || 'null'); } catch (e) {}
     var ticket = window.FE_TICKET; window.FE_TICKET = null;
-    if (!ticket) return;
-    try { localStorage.removeItem(CLAVE_VUELTA); } catch (e) {}
-    if (v && Date.now() - v.t < 10 * 60000) {
-      if (v.vista) S.vista = v.vista;
-      if (v.inst) S.inst = v.inst;
-      if (v.form) abrirForm = { inst: v.inst || '' };
-    } else if (sesion()) return;
-    conectando = llamar({ accion: 'sesion', ticket: ticket }).then(function (j) {
-      try { localStorage.setItem(CLAVE_SESION, JSON.stringify({ clave: j.clave, vence: j.vence, email: j.email })); } catch (e) {}
+    if (ticket) {
+      try { localStorage.removeItem(CLAVE_VUELTA); } catch (e) {}
+      if (v && Date.now() - v.t < 10 * 60000) {
+        if (v.vista) S.vista = v.vista;
+        if (v.inst) S.inst = v.inst;
+        if (v.form) abrirForm = { inst: v.inst || '' };
+      }
+      conectando = llamarApi(SESSION_URL, { method: 'POST', body: { ticket: ticket } }).then(function (j) {
+        guardarSesionMemoria(j);
+        errorAcceso = '';
+      }).catch(function (e) {
+        errorAcceso = e.message;
+        abrirForm = null;
+      }).then(function () {
+        conectando = null; repintar();
+        if (abrirForm) { var f = abrirForm; abrirForm = null; alTenerDatos(function () { Visitas.formulario(f.inst); }); }
+      });
+      return;
+    }
+    conectando = llamarApi(SESSION_URL, { method: 'GET' }).then(function (j) {
+      guardarSesionMemoria(j);
       errorAcceso = '';
-    }).catch(function (e) { errorAcceso = e.message; abrirForm = null; }).then(function () {
+    }).catch(function () {
+      olvidarSesion();
+    }).then(function () {
       conectando = null; repintar();
-      if (abrirForm) { var f = abrirForm; abrirForm = null; alTenerDatos(function () { Visitas.formulario(f.inst); }); }
     });
   };
   function alTenerDatos(f) { if (Datos.listo) return f(); var hecho = false; Datos.alCambiar(function () { if (!hecho) { hecho = true; f(); } }); }
@@ -98,23 +119,41 @@
   function leer(forzar) {
     if (!forzar && lista && Date.now() - leida < VIGENCIA_MS) return Promise.resolve(lista);
     if (pidiendo) return pidiendo;
-    var s = sesion(); if (!s) { var e = new Error('Falta confirmar el acceso'); e.codigo = 'sesion'; return Promise.reject(e); }
-    pidiendo = llamar({ accion: 'visitas', clave: s.clave }).then(function (j) {
-      lista = j.visitas.items.map(item); leida = Date.now(); return lista;
+    if (!sesion()) { var e = new Error('Falta confirmar el acceso'); e.codigo = 'sesion'; return Promise.reject(e); }
+    pidiendo = llamarApi(VISITAS_URL, { method: 'GET' }).then(function (j) {
+      lista = (j.items || []).map(item); leida = Date.now(); return lista;
     }).finally(function () { pidiendo = null; });
     return pidiendo;
   }
-  function item(x) { return { id: x[0], cuando: x[1], fecha: x[1].slice(0, 10), inst: x[2], area: x[3], cat: x[4], tipo: x[5], det: x[6], pri: x[7], rel: x[8], con: x[9] }; }
+  function item(x) {
+    if (Array.isArray(x)) {
+      return { id: x[0], cuando: x[1], fecha: String(x[1] || '').slice(0, 10), inst: x[2], area: x[3], cat: x[4], tipo: x[5], det: x[6], pri: x[7], rel: x[8], con: x[9], estado: x[10] || 'Abierto' };
+    }
+    var cuando = String(x.cuando || '');
+    return {
+      id: x.id, cuando: cuando, fecha: x.fecha || cuando.slice(0, 10),
+      inst: x.inst, area: x.area, cat: x.cat, tipo: x.tipo, det: x.det,
+      pri: x.pri, rel: x.rel, con: x.con, estado: x.estado || 'Abierto'
+    };
+  }
   Visitas.refrescar = function () { leida = 0; };
+  Visitas.actualizarEstado = function (id, estado) {
+    return llamarApi(VISITAS_URL, { method: 'PATCH', body: { id: id, estado: estado } }).then(function (j) {
+      var r = item(j.visita);
+      if (lista) lista = lista.map(function (x) { return x.id === r.id ? r : x; });
+      repintar();
+      return r;
+    });
+  };
 
   // ───────────────────────── piezas
   function iconoArea(a) { var x = AREAS.filter(function (y) { return y[0] === a; })[0]; return x ? x[1] : '📌'; }
   function clasePri(p) { p = U.norm(p); return /^(critica|alta|media|baja)$/.test(p) ? p : 'baja'; }
   function plural(k, uno) { return n(k) + ' ' + uno + (k === 1 ? '' : 's'); }
   function botonCargar(inst) { return '<button type="button" class="btn btn-primary btn-sm" data-visita-nueva="' + esc(inst) + '">➕ Cargar reclamo</button>'; }
-  function botonPlanilla() { return '<a class="btn btn-secondary btn-sm" href="' + PLANILLA + '" target="_blank" rel="noopener" title="Abre la planilla de Google donde se guardan los reclamos de visitas">📄 Ver planilla</a>'; }
   function html(r, conInst) {
     return '<div class="reclamo visita pri-' + clasePri(r.pri) + '" data-rec="vis|' + esc(r.id) + '"><div class="rec-cab"><span class="estado-pill">' + esc(r.pri) + '</span>' +
+      (r.estado && r.estado !== 'Abierto' ? '<span class="estado-pill">' + esc(r.estado) + '</span>' : '') +
       '<b class="num">' + U.fecha(r.fecha) + '</b>' + (conInst ? '<a href="#" class="vis-inst" data-inst="' + esc(r.inst) + '">' + esc(r.inst) + '</a>' : '') +
       '<span>' + esc(r.cat) + ' › ' + esc(r.tipo) + '</span></div>' +
       '<div class="rec-det">' + esc(r.det) + '</div>' +
@@ -134,7 +173,6 @@
   /** Lo que se muestra cuando todavía no se pueden leer: conectando, sin acceso o error */
   function pendiente(err, vuelta) {
     if (conectando) return '<div class="vacio"><span class="grande">⏳</span>Confirmando el acceso con el Portal…</div>';
-    if (scriptAtrasado()) return '<div class="aviso naranja">Los reclamos de visitas se activan cuando se publique el Apps Script ' + VERSION_MINIMA + '.</div>';
     if (err.codigo === 'sesion') return '<div class="vacio vis-acceso"><span class="grande">🔐</span><p>Para ver y cargar reclamos hay que confirmar tu acceso con el Portal. Dura 12 horas y volvés a esta misma pantalla.</p>' +
       (errorAcceso ? '<p class="vis-error">' + esc(errorAcceso) + '. Probá de nuevo.</p>' : '') +
       '<button type="button" class="btn btn-primary" data-visita-acceso="' + esc(JSON.stringify(vuelta)) + '">Confirmar acceso</button></div>';
@@ -144,7 +182,7 @@
   // ───────────────────────── apartado de la ficha
   Visitas.htmlFicha = function (i) {
     return '<article class="card" id="fVisitas"><div class="card-header"><div><h2>📝 Reclamos de visitas</h2><p class="card-subtitle" id="fVisSub">Cargando…</p></div>' +
-      '<div class="fila no-print">' + botonCargar(i.id) + botonPlanilla() + '</div></div><div class="card-body"><div id="fVisLista"><div class="esqueleto" style="height:60px"></div></div></div></article>';
+      '<div class="fila no-print">' + botonCargar(i.id) + '</div></div><div class="card-body"><div id="fVisLista"><div class="esqueleto" style="height:60px"></div></div></div></article>';
   };
   Visitas.pintarFicha = function (i) {
     if (!$('#fVisLista')) return;
@@ -165,7 +203,7 @@
     return lista.filter(function (r) {
       return (sinArea || !F.area || r.area === F.area) && (!F.cat || r.cat === F.cat) && (!F.pri || r.pri === F.pri) && (!inst || U.norm(r.inst).indexOf(inst) >= 0) &&
         (!F.desde || r.fecha >= F.desde) && (!F.hasta || r.fecha <= F.hasta) &&
-        (!q || U.norm([r.inst, r.area, r.cat, r.tipo, r.det, r.rel, r.con].join(' ')).indexOf(q) >= 0);
+        (!q || U.norm([r.inst, r.area, r.cat, r.tipo, r.det, r.rel, r.con, r.estado].join(' ')).indexOf(q) >= 0);
     });
   }
   function opciones(arr, todos, actual) {
@@ -185,7 +223,7 @@
   };
   function armarVista(c) {
     c.innerHTML = '<div class="kpis vis-kpis" id="vKpis"></div>' +
-      '<article class="card"><div class="card-header"><div><h2>📝 Reclamos de <span class="highlight">visitas</span></h2><p class="card-subtitle" id="vSub"></p></div><div class="fila">' + botonCargar('') + botonPlanilla() +
+      '<article class="card"><div class="card-header"><div><h2>📝 Reclamos de <span class="highlight">visitas</span></h2><p class="card-subtitle" id="vSub"></p></div><div class="fila">' + botonCargar('') +
       '<button type="button" class="btn btn-secondary btn-sm" id="vActualizar">🔄 Actualizar</button><button type="button" class="btn btn-secondary btn-sm solo-pc" id="vExcelVis">⬇️ Excel</button></div></div><div class="card-body">' +
       '<div class="filtros"><div class="campo ancho"><label for="vQ">Buscar</label><input type="search" id="vQ" data-f="q" placeholder="ej. termotanque, poda, EP 12" value="' + esc(F.q) + '"></div></div>' +
       '<details class="mas-filtros vis-filtros"' + (window.matchMedia && matchMedia('(max-width: 640px)').matches ? '' : ' open') + '><summary>⚙️ Filtros</summary><div class="filtros" style="margin-top:.6rem">' +
@@ -208,8 +246,8 @@
     $('#vExcelVis').onclick = function () {
       var rs = filtrar();
       exportarExcel('Ficha Escuelas - reclamos de visitas', [{ nombre: 'Reclamos', titulo: 'Reclamos de visitas', subtitulo: plural(rs.length, 'reclamo') + ' · descargado el ' + new Date().toLocaleDateString('es-AR'),
-        columnas: [{ t: 'Fecha', ancho: 16 }, { t: 'Institución', ancho: 16 }, { t: 'Área', ancho: 20 }, { t: 'Categoría', ancho: 20 }, { t: 'Tipo', ancho: 28 }, { t: 'Descripción', ancho: 60 }, { t: 'Prioridad', ancho: 11 }, { t: 'Relevador', ancho: 22 }, { t: 'Contacto', ancho: 24 }],
-        filas: rs.map(function (r) { return [U.fechaLarga(r.fecha) + r.cuando.slice(10), r.inst, r.area, r.cat, r.tipo, r.det, r.pri, r.rel, r.con]; }) }]);
+        columnas: [{ t: 'Fecha', ancho: 16 }, { t: 'Institución', ancho: 16 }, { t: 'Área', ancho: 20 }, { t: 'Categoría', ancho: 20 }, { t: 'Tipo', ancho: 28 }, { t: 'Descripción', ancho: 60 }, { t: 'Prioridad', ancho: 11 }, { t: 'Estado', ancho: 12 }, { t: 'Relevador', ancho: 22 }, { t: 'Contacto', ancho: 24 }],
+        filas: rs.map(function (r) { return [U.fechaLarga(r.fecha) + r.cuando.slice(10), r.inst, r.area, r.cat, r.tipo, r.det, r.pri, r.estado || 'Abierto', r.rel, r.con]; }) }]);
     };
   }
   function pintarResultados() {
@@ -236,7 +274,6 @@
   }
   /** inst vacío = se elige la institución en el formulario (vista Reclamos) */
   Visitas.formulario = function (inst) {
-    if (scriptAtrasado()) { U.toast('⚠️ Falta publicar el Apps Script ' + VERSION_MINIMA); return; }
     if (conectando) { U.toast('⏳ Confirmando el acceso…'); return; }
     if (!sesion()) { irAlPortal({ vista: S.vista, inst: inst || '', form: true }); return; }
     var m = $('#visitaNueva'), antes = document.activeElement, k = inst || '_', b = borradores[k] || {}, enviando = false;
@@ -294,10 +331,9 @@
         decir(faltan[0] === 'inst' ? 'Elegí la institución de la lista.' : 'Completá los campos marcados.', true);
         var p = $('[data-c="' + faltan[0] + '"]', m); p.scrollIntoView({ block: 'nearest' }); var foco = $('input, select, textarea', p); if (foco) foco.focus(); return;
       }
-      var s = sesion();
-      if (!s) { decir('Venció el acceso: cerrá esta ventana (lo escrito queda) y tocá de nuevo “Cargar reclamo”.', true); return; }
+      if (!sesion()) { decir('Venció el acceso: cerrá esta ventana (lo escrito queda) y tocá de nuevo “Cargar reclamo”.', true); return; }
       enviando = true; $$('button', m).forEach(function (x) { x.disabled = true; }); decir('Guardando…');
-      llamar({ accion: 'guardarVisita', clave: s.clave, reclamo: d }).then(function (j) {
+      llamarApi(VISITAS_URL, { method: 'POST', body: { reclamo: d } }).then(function (j) {
         enviando = false;
         var r = item(j.visita); if (lista) lista = [r].concat(lista.filter(function (x) { return x.id !== r.id; }));
         areasAbiertas.delete(r.area); cerrar(true); repintar();
