@@ -418,6 +418,9 @@
 
     var cargoTxt = i.cargo ? ' (' + i.cargo.charAt(0).toUpperCase() + i.cargo.slice(1).toLowerCase() + ')' : '';
     var direcTxt = i.directora ? i.directora + cargoTxt : '';
+    var cuposTxt = (i.cupos && i.cupos.length)
+      ? i.cupos.map(function (c) { return c[0] + ': ' + n(c[1]); }).join(' · ')
+      : '';
     var etiq = [
       ['📍 Dirección', i.direccion, true],
       ['👤 Directora', direcTxt, true],
@@ -425,8 +428,8 @@
       ['🏛️ Gestión', i.gestion],
       ['🗺️ Localidad', i.localidad],
       ['🔢 CUE', i.cue],
-      ['👥 Matrícula / cupo SAE', i.matricula ? n(i.matricula) : ''],
-      ['🍽️ Servicio SAE', i.servicio]
+      [cuposTxt ? '🍽️ Cupos SAE' : '👥 Matrícula / cupo SAE', cuposTxt || (i.matricula ? n(i.matricula) : '')],
+      ['🍽️ Servicio SAE', cuposTxt ? '' : i.servicio]
     ].filter(function (e) { return e[1]; }).map(function (e) {
       return '<span class="etiqueta' + (e[2] ? ' destacada' : ' secundaria') + '">' + e[0] + ': <b>' + esc(e[1]) + '</b></span>';
     }).join('') + '<button type="button" class="btn btn-secondary btn-sm solo-cel-flex" id="fMasDatos" aria-expanded="' + !!S.masDatos + '">' + (S.masDatos ? '➖ Menos datos' : '➕ Más datos') + '</button>';
@@ -804,9 +807,10 @@
       periodo: textoPeriodoVisita(o),
       secciones: []
     };
+    var cuposVis = (i.cupos && i.cupos.length) ? i.cupos.map(function (c) { return c[0] + ': ' + n(c[1]); }).join(' · ') : '';
     if (o.sec.datos) M.secciones.push({ tipo: 'datos', titulo: 'Datos de la escuela', icono: '🏫', items: [['Dirección', i.direccion], ['Localidad', i.localidad],
       ['Directora / director', i.directora ? i.directora + (i.cargo ? ' (' + i.cargo.toLowerCase() + ')' : '') : ''], ['Nivel', i.nivel], ['Gestión', i.gestion], ['CUE', i.cue],
-      ['Matrícula / cupo SAE', i.matricula ? n(i.matricula) : ''], ['Servicio SAE', i.servicio]].filter(function (x) { return x[1]; }) });
+      [cuposVis ? 'Cupos SAE' : 'Matrícula / cupo SAE', cuposVis || (i.matricula ? n(i.matricula) : '')], ['Servicio SAE', cuposVis ? '' : i.servicio]].filter(function (x) { return x[1]; }) });
     if (o.sec.resumen) {
       var por = { E: [], O: [], A: [] }; sel.forEach(function (r) { por[r.t].push(r); });
       var ult = sel.slice().sort(function (a, b) { return a.orden < b.orden ? 1 : -1; })[0];
@@ -968,9 +972,10 @@
     Promise.all([conReclamos(i, o), conPedidos(i, o)]).then(function (x) {
       var R = x[0], P = x[1];
       var sel = desdeVisita ? regsVisita(regs, o) : regs, hojas = [], sub = (i.completo || '') + ' · descargado el ' + hoy();
+      var cuposEx = (i.cupos && i.cupos.length) ? i.cupos.map(function (c) { return c[0] + ': ' + n(c[1]); }).join(' · ') : '';
       if (o.sec.datos || !desdeVisita) hojas.push({ nombre: 'Datos', titulo: i.id + ' · datos de la escuela', subtitulo: sub, columnas: [{ t: 'Dato', ancho: 24 }, { t: 'Valor', ancho: 60 }],
         filas: [['Institución', i.id], ['Nombre completo', i.completo], ['Dirección', i.direccion], ['Localidad', i.localidad], ['Directora / director', i.directora], ['Cargo', i.cargo],
-          ['Nivel', i.nivel], ['Gestión', i.gestion], ['CUE', i.cue], ['Matrícula / cupo SAE', i.matricula || ''], ['Servicio SAE', i.servicio], ['Cómo llegar (Google Maps)', urlComoLlegar(i)]].filter(function (x) { return x[1]; }) });
+          ['Nivel', i.nivel], ['Gestión', i.gestion], ['CUE', i.cue], [cuposEx ? 'Cupos SAE' : 'Matrícula / cupo SAE', cuposEx || i.matricula || ''], ['Servicio SAE', cuposEx ? '' : i.servicio], ['Cómo llegar (Google Maps)', urlComoLlegar(i)]].filter(function (x) { return x[1]; }) });
       TIPOS_FICHA.forEach(function (t) {
         if (desdeVisita && !o.sec[t]) return;
         var l = listaTipo(sel, t, desdeVisita ? o : { agrupar: true }), tot = l.length;

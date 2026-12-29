@@ -36,6 +36,14 @@
     i.cue = String(i.cue || '').replace(/\.0+$/, '');
     var co = coords(i);
     i.lat = co ? co[0] : null; i.lng = co ? co[1] : null; i.nombreMapa = co ? co[2] : '';
+    if (!i.cupos && window.CUPOS_SAE) {
+      var cs = window.CUPOS_SAE;
+      i.cupos = cs[i.id] || cs[normClave(i.id)] || cs[normClave(i.nombre)] || null;
+      if (!i.cupos) {
+        var nk = normClave(i.id);
+        for (var k in cs) { if (normClave(k) === nk) { i.cupos = cs[k]; break; } }
+      }
+    }
     i.busca = U.norm([i.id, i.nombre, i.completo, i.localidad, i.direccion, i.directora].concat(i.alias || []).join(' '));
   }
 
