@@ -44,11 +44,26 @@
         for (var k in cs) { if (normClave(k) === nk) { i.cupos = cs[k]; break; } }
       }
     }
-    if (!i.jornada && window.JORNADAS_ESCUELAS) {
+    if (window.JORNADAS_ESCUELAS) {
       var je = window.JORNADAS_ESCUELAS;
-      i.jornada = je[i.id] || je[normClave(i.id)] || '';
+      var jInfo = je[i.id] || je[normClave(i.id)] || null;
+      if (!jInfo) {
+        var nkJ = normClave(i.id);
+        for (var kj in je) { if (normClave(kj) === nkJ) { jInfo = je[kj]; break; } }
+      }
+      if (typeof jInfo === 'string') {
+        i.jornada = i.jornada || jInfo;
+      } else if (jInfo && typeof jInfo === 'object') {
+        i.jornada = i.jornada || jInfo.jornada || '';
+        i.turnos = i.turnos || jInfo.turnos || '';
+        i.matricula2026 = jInfo.matricula || 0;
+        i.secciones2026 = jInfo.secciones || 0;
+      }
     }
     i.jornada = i.jornada || '';
+    i.turnos = i.turnos || '';
+    i.matricula2026 = i.matricula2026 || 0;
+    i.secciones2026 = i.secciones2026 || 0;
     i.busca = U.norm([i.id, i.nombre, i.completo, i.localidad, i.direccion, i.directora].concat(i.alias || []).join(' '));
   }
   function sinRemito(s) {
