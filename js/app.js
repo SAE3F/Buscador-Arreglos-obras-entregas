@@ -428,12 +428,16 @@
       ['🏛️ Gestión', i.gestion],
       ['🗺️ Localidad', i.localidad],
       ['🔢 CUE', i.cue],
+      ['🕒 Jornada', i.jornada],
       [cuposTxt ? '🍽️ Cupos SAE' : '👥 Matrícula / cupo SAE', cuposTxt || (i.matricula ? n(i.matricula) : '')],
       ['🍽️ Servicio SAE', cuposTxt ? '' : i.servicio]
     ].filter(function (e) { return e[1]; }).map(function (e) {
       return '<span class="etiqueta' + (e[2] ? ' destacada' : ' secundaria') + '">' + e[0] + ': <b>' + esc(e[1]) + '</b></span>';
     }).join('') + '<button type="button" class="btn btn-secondary btn-sm solo-cel-flex" id="fMasDatos" aria-expanded="' + !!S.masDatos + '">' + (S.masDatos ? '➖ Menos datos' : '➕ Más datos') + '</button>';
     var alias = (i.alias || []).length ? '<div class="chico muted" style="margin-top:.65rem">También aparece escrita como: ' + i.alias.map(esc).join(' · ') + '</div>' : '';
+
+    var nEnt = agruparUtensilios(por.E).length;
+    var cuentasTab = { O: por.O.length, A: por.A.length, E: nEnt };
 
     var html = '<article class="card sec"><div class="card-body"><div class="ficha-cab"><div class="ficha-info">' +
       '<h2>🏫 ' + esc(i.id) + '</h2><div class="completo">' + esc(i.completo || (i.enBase ? '' : 'No está en la hoja ESTABLECIMIENTOS')) + '</div>' +
@@ -448,7 +452,7 @@
     html += '<div class="kpis kpis-ficha">' +
       kpi('O', '🏗️ Obras', n(por.O.length), resumenCats(por.O)) +
       kpi('A', '🛠️ Arreglos', n(por.A.length), resumenCats(por.A)) +
-      kpi('E', '📦 Entregas', n(por.E.length), n(u) + ' unidades') +
+      kpi('E', '📦 Entregas', n(nEnt), n(u) + ' unidades') +
       '<div class="kpi kpi-ult"><div class="et">🕒 <span class="solo-pc">Último movimiento</span><span class="solo-cel">Último</span></div><div class="val" style="font-size:1.25rem">' + (ult ? fechaReg(ult) : '—') + '</div><div class="sub">' +
       (ult ? esc(T[ult.t].uno + ' · ' + ult.cat) : 'Sin registros') + '</div></div>' +
       '<div class="kpi kpi-anio"><div class="et">📅 En ' + anioActual + '</div><div class="val">' + n(esteAnio) + '</div><div class="sub">registros este año</div></div></div>';
@@ -462,7 +466,7 @@
 
     html += '<article class="card"><div class="card-header"><div><h2>📋 Detalle</h2><p class="card-subtitle" id="fSub"></p></div>' +
       '<div class="pestanas chicas" id="fTabs" role="tablist">' + TIPOS_FICHA.map(function (t) {
-        return '<button role="tab" data-t="' + t + '" aria-selected="' + (S.ficha.tab === t) + '">' + T[t].icono + ' ' + T[t].nombre + ' <span class="cuenta">' + por[t].length + '</span></button>';
+        return '<button role="tab" data-t="' + t + '" aria-selected="' + (S.ficha.tab === t) + '">' + T[t].icono + ' ' + T[t].nombre + ' <span class="cuenta">' + cuentasTab[t] + '</span></button>';
       }).join('') + '<button role="tab" data-t="TODO" aria-selected="' + (S.ficha.tab === 'TODO') + '">📋 Mostrar todo <span class="cuenta">' + regs.length + '</span></button></div></div><div class="card-body"><div class="filtros filtros-f-q">' +
       '<div class="campo ancho"><label for="fQ">Buscar en el detalle</label><input type="search" id="fQ" placeholder="ej. ventilador, termotanque" value="' + esc(S.ficha.q) + '"></div></div>' +
       '<button type="button" class="btn btn-secondary btn-sm btn-filtros" data-plegar="fPleg" aria-expanded="false" aria-controls="fPleg">⚙️ Filtros <span class="cuenta" id="fPlegCuenta"></span><span class="flecha-pleg">▾</span></button>' +
@@ -713,23 +717,49 @@
     return rg ? regs.filter(function (r) { return enRango(r, rg, true); }) : regs.slice();
   }
   /** Lo anterior al año actual, en un renglón por categoría: "Utensilios · 2023–2025: Cuchillos (94), Compotera (20)…" */
+  function truncarTexto(s, maxLen) {
+    s = String(s || '').replace(/\s+/g, ' ').trim();
+    return s.length > maxLen ? s.slice(0, maxLen - 1).replace(/[\s,·;:-]+$/, '') + '…' : s;
+  }
   function resumirViejos(rs, t) {
     var por = new Map();
     rs.forEach(function (r) {
       var g = por.get(r.cat);
       if (!g) por.set(r.cat, g = { cat: r.cat, a0: 9999, a1: 0, items: new Map(), cant: 0, n: 0, prov: new Map() });
       var a = Number(r.anio) || 0; if (a) { g.a0 = Math.min(g.a0, a); g.a1 = Math.max(g.a1, a); }
-      var et = String(r.det || '(sin detalle)').replace(/:\s*$/, '').trim(), k = U.norm(et), it = g.items.get(k);
-      if (!it) g.items.set(k, it = { et: et, c: 0 });
+      var et = String(r.det || '(sin detalle)').replace(/:\s*$/, '').trim();
+      var esKit = t === 'E' && /kit\s+escolar/i.test(et) && a;
+      var k = esKit ? U.norm(et) + '|' + a : U.norm(et);
+      var it = g.items.get(k);
+      if (!it) g.items.set(k, it = { et: et, anio: esKit ? a : 0, esKit: esKit, c: 0 });
       it.c += t === 'E' ? (r.cant || 0) : 1;
       g.cant += r.cant || 0; g.n++;
       if (r.prov) g.prov.set(r.prov, (g.prov.get(r.prov) || 0) + 1);
     });
     return Array.from(por.values()).sort(function (a, b) { return b.a1 - a.a1 || U.ordenTexto(a.cat, b.cat); }).map(function (g) {
-      var its = Array.from(g.items.values()).sort(function (a, b) { return b.c - a.c || ordenEs(a.et, b.et); });
-      var txt = its.slice(0, 40).map(function (x) { return t === 'E' ? x.et + ' (' + n(x.c) + ')' : x.et + (x.c > 1 ? ' (×' + x.c + ')' : ''); }).join(', ') + (its.length > 40 ? ' y ' + n(its.length - 40) + ' más' : '');
+      var its = Array.from(g.items.values()).sort(function (a, b) {
+        if (a.esKit && b.esKit) return a.anio - b.anio || ordenEs(a.et, b.et);
+        return b.c - a.c || ordenEs(a.et, b.et);
+      });
+      var esUten = /utensilio/i.test(g.cat);
+      var txt = '';
+      if (its.some(function (x) { return x.esKit; })) {
+        var kits = its.filter(function (x) { return x.esKit; });
+        var otros = its.filter(function (x) { return !x.esKit; });
+        var partes = [];
+        if (kits.length) partes.push('Kit escolar: ' + kits.map(function (x) { return x.anio + ' (' + n(x.c) + ')'; }).join(' · '));
+        otros.slice(0, 12).forEach(function (x) { partes.push(x.et + ' (' + n(x.c) + ')'); });
+        if (otros.length > 12) partes.push('y ' + n(otros.length - 12) + ' más');
+        txt = partes.join(' · ');
+      } else if (esUten && its.length > 5) {
+        txt = its.slice(0, 5).map(function (x) { return x.et + ' (' + n(x.c) + ')'; }).join(', ') + ' y ' + n(its.length - 5) + ' más (' + n(g.cant) + ' u. totales)';
+      } else {
+        txt = its.slice(0, 40).map(function (x) { return t === 'E' ? x.et + ' (' + n(x.c) + ')' : x.et + (x.c > 1 ? ' (×' + x.c + ')' : ''); }).join(', ') + (its.length > 40 ? ' y ' + n(its.length - 40) + ' más' : '');
+      }
+      var soloKits = its.length > 0 && its.every(function (x) { return x.esKit; });
       var pv = Array.from(g.prov.entries()).sort(function (a, b) { return b[1] - a[1]; }).map(function (e) { return e[0]; });
-      return { anios: !g.a1 ? 's/f' : g.a0 === g.a1 ? String(g.a1) : g.a0 + '–' + g.a1, cat: g.cat, det: txt, cant: n(g.cant) + (t !== 'E' ? ' · ' + n(g.n) + ' trab.' : ''),
+      return { anios: !g.a1 ? 's/f' : g.a0 === g.a1 ? String(g.a1) : g.a0 + '–' + g.a1, cat: g.cat, det: txt,
+        cant: soloKits ? '—' : (n(g.cant) + (t !== 'E' ? ' · ' + n(g.n) + ' trab.' : '')),
         prov: pv.slice(0, 2).join(', ') + (pv.length > 2 ? ' y ' + (pv.length - 2) + ' más' : '') };
     });
   }
@@ -800,7 +830,9 @@
   }
   /** Modelo de la ficha para visita (lo usan la impresión y el PDF) */
   function armarVisita(i, regs, o, R, P) {
-    var sel = regsVisita(regs, o), cols = COLS_V.filter(function (c) { return o.cols[c[0]]; });
+    var sel = regsVisita(regs, o);
+    // En la vista de impresión/PDF nunca mostramos la columna Proveedor
+    var cols = COLS_V.filter(function (c) { return o.cols[c[0]] && c[0] !== 'prov'; });
     var M = {
       titulo: i.id, sub: i.completo || '',
       fecha: new Date().toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }),
@@ -810,51 +842,95 @@
     var cuposVis = (i.cupos && i.cupos.length) ? i.cupos.map(function (c) { return c[0] + ': ' + n(c[1]); }).join(' · ') : '';
     if (o.sec.datos) M.secciones.push({ tipo: 'datos', titulo: 'Datos de la escuela', icono: '🏫', items: [['Dirección', i.direccion], ['Localidad', i.localidad],
       ['Directora / director', i.directora ? i.directora + (i.cargo ? ' (' + i.cargo.toLowerCase() + ')' : '') : ''], ['Nivel', i.nivel], ['Gestión', i.gestion], ['CUE', i.cue],
+      ['Jornada', i.jornada],
       [cuposVis ? 'Cupos SAE' : 'Matrícula / cupo SAE', cuposVis || (i.matricula ? n(i.matricula) : '')], ['Servicio SAE', cuposVis ? '' : i.servicio]].filter(function (x) { return x[1]; }) });
+    var por = { E: [], O: [], A: [] }; sel.forEach(function (r) { por[r.t].push(r); });
+    var nEntVis = agruparUtensilios(por.E).length;
     if (o.sec.resumen) {
-      var por = { E: [], O: [], A: [] }; sel.forEach(function (r) { por[r.t].push(r); });
       var ult = sel.slice().sort(function (a, b) { return a.orden < b.orden ? 1 : -1; })[0];
-      var k = TIPOS_FICHA.map(function (t) { return [n(por[t].length), T[t].nombre + (t === 'E' ? ' · ' + n(por.E.reduce(function (s, r) { return s + r.cant; }, 0)) + ' u.' : ''), t]; });
-      k.push([ult ? String(fechaReg(ult)) : '—', 'Último movimiento' + (ult ? ' · ' + T[ult.t].uno + ' · ' + ult.cat : '')]);
+      var k = [
+        [n(por.O.length), 'Obras', 'O'],
+        [n(por.A.length), 'Arreglos', 'A'],
+        [n(nEntVis), 'Entregas · ' + n(por.E.reduce(function (s, r) { return s + r.cant; }, 0)) + ' u.', 'E'],
+        [ult ? String(fechaReg(ult)) : '—', 'Último movimiento' + (ult ? ' · ' + T[ult.t].uno + ' · ' + ult.cat : '')]
+      ];
       if (P && !P.error) k.push([n(P.total), 'Pedidos Des. Educativo']);
-      if (R && !R.error) k.push([n(R.abiertos), 'Reclamos sin resolver']);
       M.secciones.push({ tipo: 'resumen', titulo: 'Resumen', icono: '📊', items: k });
     }
-    TIPOS_FICHA.forEach(function (t) {
-      if (!o.sec[t]) return;
-      var anioAct = new Date().getFullYear(), base = sel.filter(function (r) { return r.t === t; });
-      var rgV = rangoVisita(o), resumir = o.resumir && (!rgV || rgV[1] >= anioAct + '-01-01');   // si todo el período es de años anteriores, va en detalle
-      var viejos = resumir ? base.filter(function (r) { return (Number(r.anio) || 0) < anioAct; }) : [];
-      var l = listaTipo(resumir ? base.filter(function (r) { return (Number(r.anio) || 0) >= anioAct; }) : base, t, o), vis = l.slice(0, limVisita(o, t));
-      var res = resumirViejos(viejos, t);
-      M.secciones.push({ tipo: 'tabla', t: t, titulo: T[t].nombre, icono: T[t].icono, total: base.length, cols: cols.map(function (c) { return { k: c[0], t: c[1], der: c[0] === 'cant' }; }),
-        nota: base.length ? '' : 'Sin registros en este período.',
-        filas: vis.map(function (r) {
-          var v = { fecha: r.grupo ? fechaGrupo(r) : String(fechaReg(r)), cat: r.cat,
-            det: r.grupo ? r.det + ': ' + (r.resumen || r.items.map(function (x) { return x.det.replace(/:\s*$/, '') + (x.cant > 1 ? ' (' + x.cant + ')' : ''); }).join(' · ')) : r.det,
-            cant: n(r.cant), prov: r.prov, fuente: r.fuente };
+    var anioAct = new Date().getFullYear(), rgV = rangoVisita(o), resumir = o.resumir && (!rgV || rgV[1] >= anioAct + '-01-01');
+    function detCompacto(r, t) {
+      var raw = r.grupo
+        ? r.det + ': ' + (r.resumen || r.items.map(function (x) { return x.det.replace(/:\s*$/, '') + (x.cant > 1 ? ' (' + x.cant + ')' : ''); }).join(' · '))
+        : r.det;
+      if (r.grupo && /utensilio/i.test(r.cat || '') && r.items && r.items.length > 5) {
+        raw = r.det + ': ' + r.items.slice(0, 5).map(function (x) { return x.det.replace(/:\s*$/, '') + (x.cant > 1 ? ' (' + x.cant + ')' : ''); }).join(', ') + ' y ' + n(r.items.length - 5) + ' más (' + n(r.cant) + ' u.)';
+      }
+      if (t === 'A' || (r.grupo && /utensilio/i.test(r.cat || ''))) {
+        return truncarTexto(raw, 130);
+      }
+      return raw;
+    }
+    // Obras en tabla separada
+    if (o.sec.O) {
+      var baseO = por.O, viejosO = resumir ? baseO.filter(function (r) { return (Number(r.anio) || 0) < anioAct; }) : [];
+      var lO = listaTipo(resumir ? baseO.filter(function (r) { return (Number(r.anio) || 0) >= anioAct; }) : baseO, 'O', o), visO = lO.slice(0, limVisita(o, 'O'));
+      var resO = resumirViejos(viejosO, 'O');
+      M.secciones.push({ tipo: 'tabla', t: 'O', titulo: T.O.nombre, icono: T.O.icono, total: baseO.length,
+        cols: cols.map(function (c) { return { k: c[0], t: c[1], der: c[0] === 'cant' }; }),
+        nota: baseO.length ? '' : 'Sin registros en este período.',
+        filas: visO.map(function (r) {
+          var v = { fecha: r.grupo ? fechaGrupo(r) : String(fechaReg(r)), cat: r.cat, det: detCompacto(r, 'O'), cant: n(r.cant), fuente: r.fuente };
           var f = cols.map(function (c) { return v[c[0]] || ''; }); f.grupo = !!r.grupo; f.un = !!r.un; return f;
-        }).concat(res.map(function (g) {
-          var v = { fecha: g.anios, cat: g.cat, det: g.det, cant: g.cant, prov: g.prov, fuente: 'Resumen' };
+        }).concat(resO.map(function (g) {
+          var v = { fecha: g.anios, cat: g.cat, det: g.det, cant: g.cant, fuente: 'Resumen' };
           var f = cols.map(function (c) { return v[c[0]] || ''; }); f.resumen = true; return f;
         })),
-        mas: [l.length > vis.length ? 'Mostrando ' + n(vis.length) + ' de ' + n(l.length) + (resumir && res.length ? ' de ' + anioAct : '') + ' (los más recientes' + (t !== 'O' && o.agrupar && vis.some(function (x) { return x.grupo; }) ? '; cada día agrupado cuenta como 1' : '') + ').' : '',
-          res.length ? 'Lo anterior a ' + anioAct + ' va resumido: un renglón por categoría con los años, lo ' + (t === 'E' ? 'entregado y la cantidad' : 'hecho y las veces') + '.' : ''].filter(Boolean).join(' ') });
-    });
-    if (o.sec.pedidos) {
-      var SP = { tipo: 'tabla', titulo: 'Desarrollo Educativo', icono: '🏛️',
-        cols: [{ k: 'estado', t: 'Estado' }, { k: 'fecha', t: 'Fecha' }, { k: 'cat', t: 'Categoría' }, { k: 'det', t: 'Detalle' }], filas: [] };
-      if (!P || P.error) SP.nota = 'No se pudieron leer los pedidos de Desarrollo Educativo.';
-      else if (!P.items.length) SP.nota = 'Sin pedidos cargados.';
-      else {
-        SP.nota = resumenPedidos(P);
-        SP.filas = P.items.slice(0, 20).map(function (p) {
-          var fTxt = p.fechaServ ? U.fecha(p.fechaServ) : (p.fecha ? U.fecha(p.fecha) : 's/f');
-          var dTxt = [p.titulo, p.det, p.extra].filter(Boolean).join(' · ');
-          var f = [p.estado, fTxt, p.cat, dTxt]; f.estado = claseEstadoPedido(p.estado); return f;
+        mas: resO.length ? 'Lo anterior a ' + anioAct + ' va resumido por categoría.' : '' });
+    }
+    // Tabla unificada: Entregas + Arreglos/Servicios + Pedidos Desarrollo Educativo
+    if (o.sec.E || o.sec.A || o.sec.pedidos) {
+      var uCols = [{ k: 'fecha', t: 'Fecha' }, { k: 'tipo', t: 'Tipo' }, { k: 'cat', t: 'Categoría / rubro' }, { k: 'det', t: 'Detalle' }, { k: 'cant', t: 'Cant.', der: true }];
+      var filasU = [];
+      ['E', 'A'].forEach(function (t) {
+        if (!o.sec[t]) return;
+        var base = por[t], viejos = resumir ? base.filter(function (r) { return (Number(r.anio) || 0) < anioAct; }) : [];
+        var l = listaTipo(resumir ? base.filter(function (r) { return (Number(r.anio) || 0) >= anioAct; }) : base, t, o), vis = l.slice(0, limVisita(o, t));
+        var res = resumirViejos(viejos, t);
+        var tipoLbl = t === 'E' ? 'Entrega' : 'Arreglo';
+        vis.forEach(function (r) {
+          var f = [r.grupo ? fechaGrupo(r) : String(fechaReg(r)), tipoLbl, r.cat, detCompacto(r, t), t === 'E' ? n(r.cant) : (r.cant > 1 ? n(r.cant) : '1')];
+          f.orden = r.orden || ''; f.grupo = !!r.grupo; f.un = !!r.un; f.clamp2 = true;
+          filasU.push(f);
+        });
+        res.forEach(function (g) {
+          var f = [g.anios, tipoLbl, g.cat, g.det, g.cant];
+          f.orden = '0000-' + (g.anios || ''); f.resumen = true; f.clamp2 = true;
+          filasU.push(f);
+        });
+      });
+      if (o.sec.pedidos && P && !P.error && P.items.length) {
+        P.items.slice(0, 20).forEach(function (p) {
+          var fRaw = p.fechaServ || p.fecha || '';
+          var fTxt = fRaw ? U.fecha(fRaw) : 's/f';
+          var dTxt = truncarTexto([p.titulo, p.det, p.extra].filter(Boolean).join(' · '), 130);
+          var f = [fTxt, 'Des. Educativo', p.cat, (p.estado ? '[' + p.estado + '] ' : '') + dTxt, ''];
+          f.orden = fRaw || '0000'; f.estado = claseEstadoPedido(p.estado); f.clamp2 = true;
+          filasU.push(f);
         });
       }
-      M.secciones.push(SP);
+      filasU.sort(function (a, b) {
+        if (a.resumen !== b.resumen) return a.resumen ? 1 : -1;
+        return a.orden < b.orden ? 1 : a.orden > b.orden ? -1 : 0;
+      });
+      var totalU = (o.sec.E ? nEntVis : 0) + (o.sec.A ? por.A.length : 0) + (o.sec.pedidos && P && !P.error ? P.items.length : 0);
+      var notasU = [];
+      if (resumir && filasU.some(function (x) { return x.resumen; })) notasU.push('Lo anterior a ' + anioAct + ' va resumido por categoría (Kits escolares desglosados por año).');
+      M.secciones.push({
+        tipo: 'tabla', t: 'E', titulo: 'Entregas, servicios y pedidos', icono: '📦',
+        total: totalU, cols: uCols, filas: filasU,
+        nota: filasU.length ? '' : 'Sin registros en este período.',
+        mas: notasU.join(' ')
+      });
     }
     if (o.sec.reclamos) {
       var rc = COLS_R.filter(function (c) { return o.recCols[c[0]]; }), S1 = { tipo: 'tabla', titulo: 'Últimos reclamos', icono: '📣', cols: rc.map(function (c) { return { k: c[0], t: c[1] }; }), filas: [] };
@@ -886,7 +962,9 @@
           if (S2.nota) h += '<p class="chico">' + esc(S2.nota) + '</p>';
           if (S2.filas.length) h += '<table><thead><tr>' + S2.cols.map(function (c) { return '<th' + (c.der ? ' class="num"' : '') + '>' + esc(c.t) + '</th>'; }).join('') + '</tr></thead><tbody>' +
             S2.filas.map(function (f) { return '<tr' + (f.grupo ? ' class="grupo' + (f.un ? ' un' : '') + '"' : f.resumen ? ' class="resumen"' : '') + '>' + f.map(function (v, k) { var c = S2.cols[k];
-              return '<td' + (c.der ? ' class="num"' : c.k === 'fecha' || c.k === 'res' ? ' class="nw"' : '') + '>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+              var cls = c.der ? 'num' : (c.k === 'fecha' || c.k === 'res' || c.k === 'tipo' ? 'nw' : (c.k === 'det' && f.clamp2 ? 'det-2' : ''));
+              var inner = (c.k === 'det' && f.clamp2) ? '<div class="clamp2">' + esc(v) + '</div>' : esc(v);
+              return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + inner + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
           if (S2.mas) h += '<p class="chico">' + esc(S2.mas) + '</p>';
         }
         h += '</section>';
@@ -953,7 +1031,7 @@
           if (S2.nota) d.parrafo(S2.nota, { tam: 8.5, color: '#444444' });
           if (S2.filas.length) {
             d.y += 2;
-            var anchos = { fecha: 1.1, cat: 1.5, det: 4.2, cant: 0.75, prov: 1.7, fuente: 1.6, estado: 1, tema: 2.2, res: 1.3, resp: 1.1, acc: 2.2 };
+            var anchos = { fecha: 1.05, tipo: 1.15, cat: 1.5, det: 4.5, cant: 0.7, prov: 1.5, fuente: 1.4, estado: 1, tema: 2.2, res: 1.3, resp: 1.1, acc: 2.2 };
             var filas = S2.filas.map(function (f) { var c = f.slice(); if (f.grupo) { c.fondo = f.un ? '#f1ecfb' : '#eaf7f1'; c.negrita = true; } if (f.resumen) c.fondo = '#f3f5f9'; if (f.estado) c.fondo = COLEST[f.estado]; return c; });
             d.tabla(S2.cols.map(function (c) { return { t: c.t, w: anchos[c.k] || 1.2, der: c.der }; }), filas, { tam: 7.8 });
           }
@@ -975,7 +1053,7 @@
       var cuposEx = (i.cupos && i.cupos.length) ? i.cupos.map(function (c) { return c[0] + ': ' + n(c[1]); }).join(' · ') : '';
       if (o.sec.datos || !desdeVisita) hojas.push({ nombre: 'Datos', titulo: i.id + ' · datos de la escuela', subtitulo: sub, columnas: [{ t: 'Dato', ancho: 24 }, { t: 'Valor', ancho: 60 }],
         filas: [['Institución', i.id], ['Nombre completo', i.completo], ['Dirección', i.direccion], ['Localidad', i.localidad], ['Directora / director', i.directora], ['Cargo', i.cargo],
-          ['Nivel', i.nivel], ['Gestión', i.gestion], ['CUE', i.cue], [cuposEx ? 'Cupos SAE' : 'Matrícula / cupo SAE', cuposEx || i.matricula || ''], ['Servicio SAE', cuposEx ? '' : i.servicio], ['Cómo llegar (Google Maps)', urlComoLlegar(i)]].filter(function (x) { return x[1]; }) });
+          ['Nivel', i.nivel], ['Gestión', i.gestion], ['CUE', i.cue], ['Jornada', i.jornada], [cuposEx ? 'Cupos SAE' : 'Matrícula / cupo SAE', cuposEx || i.matricula || ''], ['Servicio SAE', cuposEx ? '' : i.servicio], ['Cómo llegar (Google Maps)', urlComoLlegar(i)]].filter(function (x) { return x[1]; }) });
       TIPOS_FICHA.forEach(function (t) {
         if (desdeVisita && !o.sec[t]) return;
         var l = listaTipo(sel, t, desdeVisita ? o : { agrupar: true }), tot = l.length;

@@ -409,6 +409,7 @@ function cargarEstablecimientos_(t, ctx) {
   var C = {
     inst: cols_(c, ['INSTITUCION'], 0), comp: cols_(c, ['NOMBRE COMPLETO INSTITUCION'], 1),
     gest: cols_(c, ['GESTION'], 2), tipo: cols_(c, ['TIPO'], 3), nivel: cols_(c, ['NIVEL'], 4), cue: cols_(c, ['CUE'], 5),
+    jorn: cols_(c, ['JORNADA'], 7),
     mat: cols_(c, ['MATRICULA / CUPO S.A.E', 'MATRICULA'], 9), serv: cols_(c, ['SERVICIO SAE'], 10),
     loc: cols_(c, ['LOCALIDAD'], 15)
   };
@@ -422,7 +423,8 @@ function cargarEstablecimientos_(t, ctx) {
     i = ctx.inst[id] = i || { alias: {} };
     i.nombre = nombre; i.enBase = true; i.ref = ['ES', f + 1, C.inst + 1];
     i.completo = txt_(row[C.comp]); i.gestion = txt_(row[C.gest]); i.tipo = txt_(row[C.tipo]);
-    i.nivel = txt_(row[C.nivel]); i.cue = txt_(row[C.cue]); i.matricula = num_(row[C.mat]) || 0;
+    i.nivel = txt_(row[C.nivel]); i.cue = txt_(row[C.cue]); i.jornada = C.jorn >= 0 ? txt_(row[C.jorn]) : '';
+    i.matricula = num_(row[C.mat]) || 0;
     i.servicio = txt_(row[C.serv]); i.localidad = txt_(row[C.loc]);
   }
 }

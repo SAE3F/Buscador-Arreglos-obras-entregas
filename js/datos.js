@@ -44,7 +44,20 @@
         for (var k in cs) { if (normClave(k) === nk) { i.cupos = cs[k]; break; } }
       }
     }
+    if (!i.jornada && window.JORNADAS_ESCUELAS) {
+      var je = window.JORNADAS_ESCUELAS;
+      i.jornada = je[i.id] || je[normClave(i.id)] || '';
+    }
+    i.jornada = i.jornada || '';
     i.busca = U.norm([i.id, i.nombre, i.completo, i.localidad, i.direccion, i.directora].concat(i.alias || []).join(' '));
+  }
+  function sinRemito(s) {
+    return String(s || '')
+      .replace(/\s*\((?:remito|rem\.)[^)]*\)/gi, '')
+      .replace(/\s*·\s*(?:remito|rem\.)[^·,)]*/gi, '')
+      .replace(/\s*-\s*(?:remito|rem\.)\s*[A-Za-z0-9-]+/gi, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
   }
 
   function preparar(j) {
@@ -104,7 +117,7 @@
       });
     }
     var regs = rawRegs.map(function (r, k) {
-      var o = { k: k, t: r[0], anio: r[1] || null, fecha: r[2] || '', inst: r[3], cat: r[4] || 'Sin categoría', det: r[5] || '',
+      var o = { k: k, t: r[0], anio: r[1] || null, fecha: r[2] || '', inst: r[3], cat: r[4] || 'Sin categoría', det: sinRemito(r[5] || ''),
         cant: Number(r[6]) || 0, prov: r[7] || '', fuente: r[8] || '', serv: r[9] || '', estado: r[10] || '', monto: r[11], fact: r[12],
         ref: r[13] ? [r[13], r[14], r[15]] : null };
       var i = inst.get(o.inst);

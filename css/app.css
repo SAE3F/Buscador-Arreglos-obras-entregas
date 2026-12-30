@@ -364,6 +364,7 @@ body.con-modal { overflow: hidden; }
 .impr tr { break-inside: avoid; }
 .impr td.num, .impr th.num { text-align: right; }
 .impr td.nw { white-space: nowrap; }
+.impr td.det-2 .clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .impr .chico { font-size: 8.5pt; color: #444; }
 .impr a { color: #163C68; }
 .impr-datos { display: grid; grid-template-columns: max-content 1fr max-content 1fr; gap: 3px 12px; margin: 0; }
